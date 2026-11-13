@@ -25,6 +25,9 @@ var death_label: Label
 var death_sub: Label
 var hint_label: Label
 var damage_rect: ColorRect
+var health_panel: TextureRect
+var ammo_panel: TextureRect
+var top_panel: TextureRect
 var crosshair: Control
 
 var hit_alpha := 0.0
@@ -58,6 +61,8 @@ func _ready() -> void:
 	health_num = _label(root, 62, Color(0.95, 0.96, 0.94))
 	health_num.text = "100"
 
+	health_panel = _panel(root)
+
 	hp_bar_bg = ColorRect.new()
 	hp_bar_bg.color = Color(0.08, 0.08, 0.09, 0.85)
 	hp_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -74,6 +79,10 @@ func _ready() -> void:
 	ammo_num = _label(root, 62, Color(0.98, 0.82, 0.42))
 	ammo_num.text = "30"
 	ammo_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	ammo_panel = _panel(root)
+
+	top_panel = _panel(root, false)
 
 	wave_label = _label(root, 26, Color(0.95, 0.75, 0.4))
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -124,6 +133,30 @@ func _label(parent: Control, size: int, color: Color) -> Label:
 	return l
 
 
+## Degradado oscuro para que los números se lean sobre el arma o el suelo.
+## `from_bottom` = true oscurece abajo y se desvanece hacia arriba.
+func _panel(parent: Control, from_bottom := true) -> TextureRect:
+	var g := Gradient.new()
+	g.set_color(0, Color(0.0, 0.0, 0.0, 0.55))
+	g.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_LINEAR
+	t.fill_from = Vector2(0.0, 1.0 if from_bottom else 0.0)
+	t.fill_to = Vector2(0.0, 0.0 if from_bottom else 1.0)
+	t.width = 8
+	t.height = 64
+
+	var tr := TextureRect.new()
+	tr.texture = t
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_SCALE
+	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(tr)
+	parent.move_child(tr, 0)
+	return tr
+
+
 func _layout() -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var w := vp.x
@@ -134,6 +167,9 @@ func _layout() -> void:
 	health_num.position = Vector2(40, h - 156)
 	health_num.size = Vector2(240, 80)
 
+	health_panel.position = Vector2(0, h - 240)
+	health_panel.size = Vector2(380, 240)
+
 	hp_bar_bg.position = Vector2(44, h - 78)
 	hp_bar_bg.size = Vector2(250, 10)
 	hp_bar.position = Vector2(44, h - 78)
@@ -143,6 +179,12 @@ func _layout() -> void:
 	ammo_cap.size = Vector2(240, 24)
 	ammo_num.position = Vector2(w - 284, h - 156)
 	ammo_num.size = Vector2(240, 80)
+
+	ammo_panel.position = Vector2(w - 380, h - 240)
+	ammo_panel.size = Vector2(380, 240)
+
+	top_panel.position = Vector2(0, 0)
+	top_panel.size = Vector2(w, 130)
 
 	wave_label.position = Vector2(w * 0.5 - 250, 20)
 	wave_label.size = Vector2(500, 36)

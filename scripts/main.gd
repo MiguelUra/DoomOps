@@ -23,6 +23,8 @@ var respawn_timer := 0.0
 var shot_path := ""
 var shot_frames := 0
 var shot_taken := false
+var demo_fire := false
+var demo_t := 0.0
 
 
 func _ready() -> void:
@@ -46,6 +48,7 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
+	demo_fire = "--demo-fire" in OS.get_cmdline_user_args()
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -96,6 +99,13 @@ func _process(delta: float) -> void:
 		if shot_frames >= 75:
 			shot_taken = true
 			_save_shot()
+
+	# modo demo: dispara solo, para revisar feedback en capturas
+	if demo_fire and player.alive and player.weapon != null:
+		demo_t -= delta
+		if demo_t <= 0.0 and player.weapon.ammo > 0:
+			demo_t = 0.11
+			player.weapon._fire()
 
 
 func _start_wave() -> void:

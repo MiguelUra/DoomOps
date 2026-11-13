@@ -51,7 +51,7 @@ var flash: TextureRect
 var muzzle_light: OmniLight3D
 var flash_t := 0.0
 var gun_base := Vector2.ZERO
-var gun_size := Vector2(576, 360)
+var gun_size := Vector2(720, 450)
 
 
 func _ready() -> void:
@@ -136,9 +136,9 @@ func _build_viewmodel() -> void:
 
 func _layout_viewmodel() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	gun_size = Vector2(576, 360)
+	gun_size = Vector2(720, 450)
 	gun.size = gun_size
-	gun_base = Vector2(vp.x - gun_size.x + 140.0, vp.y - gun_size.y + 60.0)
+	gun_base = Vector2(vp.x - gun_size.x + 150.0, vp.y - gun_size.y + 120.0)
 
 
 # ---------------------------------------------------------------- input
@@ -241,7 +241,7 @@ func _process(delta: float) -> void:
 	view_kick = move_toward(view_kick, 0.0, delta * 7.0)
 
 	var vp := get_viewport().get_visible_rect().size
-	var ads_pos := Vector2(vp.x * 0.5 - gun_size.x * 0.5 + 150.0, vp.y - gun_size.y + 90.0)
+	var ads_pos := Vector2(vp.x * 0.5 - gun_size.x * 0.5 + 130.0, vp.y - gun_size.y + 140.0)
 	var base := gun_base.lerp(ads_pos, ads)
 	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
 	gun.position = base + bob + Vector2(0.0, view_kick * 26.0)

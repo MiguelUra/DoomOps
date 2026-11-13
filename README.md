@@ -85,6 +85,7 @@ Se pasan después de `--`:
 | `--env=bare\|tonemap\|glow\|ssao\|fog\|full` | Aísla etapas del entorno. |
 | `--amb=0.5` | Fuerza la energía de la luz ambiental (calibración). |
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
+| `--demo-fire` | El jugador dispara solo: sirve para revisar feedback en capturas. |
 
 Ejemplo de iteración visual:
 

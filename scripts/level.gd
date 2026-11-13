@@ -88,7 +88,7 @@ static func _build_hall(root: Node3D, wall: Material, floor_m: Material, metal: 
 	# paneles de techo con luz
 	for pos in [Vector3(-8, 0, -6), Vector3(0, 0, 0), Vector3(9, 0, 6)]:
 		_box(root, pos + Vector3(0, hh - 0.06, 0), Vector3(2.2, 0.08, 0.9),
-			ProcGen.emissive_material(Color(1.0, 0.9, 0.75), 1.1), false)
+			ProcGen.emissive_material(Color(1.0, 0.86, 0.62), 0.82), false)
 
 
 # ---------------------------------------------------------------- pasillo

@@ -181,6 +181,41 @@ func _spawn_impact(pos: Vector3, normal: Vector3) -> void:
 	tw.tween_property(decal, "modulate:a", 0.0, 1.2)
 	tw.tween_callback(decal.queue_free)
 
+	_sparks(pos, normal)
+
+
+## Chispas + polvo del impacto: barato, pero es la mitad del feedback del disparo.
+func _sparks(pos: Vector3, normal: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.amount = 9
+	p.one_shot = true
+	p.explosiveness = 1.0
+	p.lifetime = 0.28
+	p.direction = normal
+	p.spread = 42.0
+	p.initial_velocity_min = 2.5
+	p.initial_velocity_max = 7.0
+	p.gravity = Vector3(0, -14, 0)
+	p.scale_amount_min = 0.4
+	p.scale_amount_max = 1.0
+	p.damping_min = 2.0
+	p.damping_max = 5.0
+
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.035, 0.035, 0.035)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mesh.material = mat
+	p.mesh = mesh
+	p.position = pos + normal * 0.03
+	p.color = Color(1.6, 1.1, 0.45, 1.0)
+	p.emitting = true
+	player.get_parent().add_child(p)
+	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
+
 
 static var _hole_tex: Texture2D
 

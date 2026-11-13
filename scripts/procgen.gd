@@ -133,11 +133,17 @@ static func shaded_box(size: Vector3, jitter := 0.07) -> ArrayMesh:
 
 static func emissive_material(color: Color, energy: float) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	if FLAT_SHADING:
+		# Sin luces en runtime: el panel se pinta plano con su propio color.
+		# Los valores >1 disparan el glow, que es justo lo que queremos.
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, 1.0)
+		return m
 	m.albedo_color = Color(0.02, 0.02, 0.02)
 	m.emission_enabled = true
 	m.emission = color
 	m.emission_energy_multiplier = energy
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	return m
 
 
