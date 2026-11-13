@@ -30,6 +30,15 @@ var health := MAX_HEALTH
 var alive := true
 var invuln := 0.0
 
+# --- red
+var is_local := true
+var net_id := 1
+var net_pos := Vector3.ZERO
+var net_yaw := 0.0
+var net_accum := 0.0
+var net_sprite: Sprite3D
+var net_got_state := false
+
 var head: Node3D
 var camera: Camera3D
 var weapon
@@ -42,6 +51,7 @@ var shake := 0.0
 var bob_time := 0.0
 var last_damage_at := -100.0
 var respawn_pos := Vector3.ZERO
+var spawn_yaw := 0.0
 var step_t := 0.0
 
 # viewmodel
@@ -68,6 +78,11 @@ func _ready() -> void:
 	cs.shape = shape
 	cs.position = Vector3(0, 0.875, 0)
 	add_child(cs)
+
+	if not is_local:
+		_build_remote()
+		respawn_pos = position
+		return
 
 	head = Node3D.new()
 	head.position = Vector3(0, 1.62, 0)
@@ -97,6 +112,33 @@ func _ready() -> void:
 
 	respawn_pos = position
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Representación de un jugador remoto: sprite billboard + etiqueta con su id.
+## Sin cámara, sin viewmodel y sin input: aquí solo se interpola lo que llega.
+func _build_remote() -> void:
+	net_sprite = Sprite3D.new()
+	net_sprite.texture = ProcGen.marine_texture()
+	net_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	net_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	net_sprite.pixel_size = 1.95 / 64.0
+	net_sprite.position = Vector3(0, 0.98, 0)
+	net_sprite.shaded = false
+	net_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
+	net_sprite.double_sided = true
+	add_child(net_sprite)
+
+	var tag := Label3D.new()
+	tag.text = "J%d" % net_id
+	tag.font_size = 48
+	tag.pixel_size = 0.005
+	tag.position = Vector3(0, 2.25, 0)
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.modulate = Color(0.7, 0.9, 1.0)
+	tag.outline_size = 8
+	add_child(tag)
+
+	set_physics_process(false)
 
 
 func _build_viewmodel() -> void:
@@ -144,7 +186,7 @@ func _layout_viewmodel() -> void:
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not alive:
+	if not is_local or not alive:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
@@ -158,6 +200,8 @@ func _unhandled_input(event: InputEvent) -> void:
 # ---------------------------------------------------------------- simulación
 
 func _physics_process(delta: float) -> void:
+	if not is_local:
+		return
 	if not alive:
 		velocity = Vector3.ZERO
 		return
@@ -186,9 +230,13 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 
 	move_and_slide()
+	_net_send(delta)
 
 
 func _process(delta: float) -> void:
+	if not is_local:
+		_remote_tick(delta)
+		return
 	if invuln > 0.0:
 		invuln -= delta
 	if flash_t > 0.0:
@@ -254,6 +302,55 @@ func _process(delta: float) -> void:
 	flash.scale = Vector2.ONE * randf_range(0.85, 1.15)
 
 
+# ---------------------------------------------------------------- red
+
+## 20 Hz alcanza para MP0. La posición va sin comprimir y sin predicción:
+## el remoto simplemente interpola hacia el último estado recibido.
+func _net_send(delta: float) -> void:
+	if not Net.is_ready():
+		return
+	net_accum += delta
+	if net_accum < 0.05:
+		return
+	net_accum = 0.0
+	net_state.rpc(global_position, rotation.y, head.rotation.x if head else 0.0, health, alive)
+
+
+func _remote_tick(delta: float) -> void:
+	var k := clampf(delta * 14.0, 0.0, 1.0)
+	global_position = global_position.lerp(net_pos, k)
+	rotation.y = lerp_angle(rotation.y, net_yaw, k)
+	if net_sprite != null:
+		net_sprite.visible = alive
+		net_sprite.position.y = 0.98 + sin(Time.get_ticks_msec() * 0.005) * 0.01
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: bool) -> void:
+	if is_local:
+		return
+	net_pos = pos
+	net_yaw = yaw
+	health = hp
+	alive = alive_state
+	if not net_got_state:
+		net_got_state = true
+		print("[net] primer estado de J%d en %s" % [net_id, str(pos.snapped(Vector3(0.1, 0.1, 0.1)))])
+
+
+## El que dispara pide al dueño del jugador que aplique el daño. En MP2 esto
+## pasará por el host para que sea autoritativo; en MP0 alcanza para probar.
+@rpc("any_peer", "call_remote", "reliable")
+func net_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO) -> void:
+	if not is_local:
+		return
+	take_damage(amount, hit_pos)
+
+
+func apply_net_damage(amount: float, hit_pos := Vector3.ZERO) -> void:
+	net_damage.rpc_id(net_id, amount, hit_pos)
+
+
 # ---------------------------------------------------------------- combate
 
 func add_recoil(pitch: float, yaw: float) -> void:
@@ -307,7 +404,7 @@ func respawn() -> void:
 	invuln = 2.5
 	recoil = Vector2.ZERO
 	head.rotation.x = 0.0
-	rotation.y = 0.0
+	rotation.y = spawn_yaw
 	gun.visible = true
 	weapon.reset()
 	health_changed.emit(health, MAX_HEALTH)
@@ -316,3 +413,11 @@ func respawn() -> void:
 func set_spawn(p: Vector3) -> void:
 	respawn_pos = p
 	global_position = p
+
+
+## Mira hacia el centro de la sala: evita aparecer de cara a una pared.
+func face_center() -> void:
+	var d := Vector3(0.0, global_position.y, 0.0) - global_position
+	if d.length_squared() > 0.25:
+		look_at(global_position + d, Vector3.UP)
+		spawn_yaw = rotation.y

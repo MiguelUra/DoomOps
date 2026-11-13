@@ -1,0 +1,13 @@
+extends SceneTree
+## Vuelca los sprites procedurales a PNG (x8) para revisarlos de cerca.
+
+func _initialize() -> void:
+	var P := load("res://scripts/procgen.gd")
+	var out := OS.get_environment("PWD") + "/shots/"
+	for name in ["marine_texture", "imp_texture", "gun_texture"]:
+		var tex: Texture2D = P.call(name)
+		var img := tex.get_image()
+		img.resize(img.get_width() * 8, img.get_height() * 8, Image.INTERPOLATE_NEAREST)
+		var err := img.save_png(out + name + ".png")
+		print("[sprite] ", name, " ", img.get_size(), " err=", err)
+	quit()

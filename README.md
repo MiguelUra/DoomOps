@@ -53,14 +53,16 @@ el HUD marca impactos y cabeza.
 scenes/main.tscn        escena raíz
 scripts/main.gd         bootstrap, entorno, oleadas, captura de pantalla
 scripts/level.gd         nivel de prueba de 3 zonas (generado por código)
-scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel 2D
+scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel 2D, modo remoto
 scripts/weapon.gd        rifle hitscan, dispersión, recarga, trazadoras, decals
 scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos
+scripts/net.gd           listen server ENet (host/cliente), puerto libre
 scripts/procgen.gd       texturas, sprites y materiales procedurales
 scripts/audio.gd         síntesis de todos los efectos de sonido (autoload `Sfx`)
 shaders/flat_level.gdshader   sombreado plano por cara del nivel
 tools/audio_test.gd      comprobación de que los 12 sonidos sintetizan bien
+tools/sprite_test.gd     vuelca los sprites procedurales a PNG para revisarlos
 shots/ref/               capturas de referencia del look actual
 ```
 
@@ -75,6 +77,34 @@ cada efecto:
 
 ---
 
+## Multijugador (MP0)
+
+Listen server con ENet: uno hospeda y juega; el resto se conecta. En esta fase
+cada peer simula su propio jugador y replica su transformada a 20 Hz; **no hay
+predicción ni lag compensation todavía** (eso es MP1/MP2).
+
+```bash
+# Terminal 1 — host (escucha en 7777, o el siguiente puerto libre)
+~/Applications/Godot.app/Contents/MacOS/Godot --path . -- --host
+
+# Terminal 2 — cliente
+~/Applications/Godot.app/Contents/MacOS/Godot --path . -- --join=127.0.0.1
+
+# Puerto distinto / spawn forzado para pruebas
+... -- --host --port=7800
+... -- --join=127.0.0.1 --port=7800 --spawn=2
+```
+
+Qué funciona ya: alta/baja de jugadores, spawns deterministas, movimiento
+interpolado, etiqueta con el id, daño entre jugadores (el disparo pide al dueño
+aplicar el daño), muerte y respawn, contador de jugadores en el HUD.
+
+Qué falta: predicción/reconciliación, validación de disparos en el host, armas
+servidas por el host, lobby de Steam y elección de host por mejor conexión. Las
+oleadas de enemigos están desactivadas en online a propósito.
+
+---
+
 ## Flags de desarrollo
 
 Se pasan después de `--`:
@@ -86,6 +116,10 @@ Se pasan después de `--`:
 | `--amb=0.5` | Fuerza la energía de la luz ambiental (calibración). |
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
 | `--demo-fire` | El jugador dispara solo: sirve para revisar feedback en capturas. |
+| `--host` | Arranca un listen server. |
+| `--join=IP` | Se conecta a un host. |
+| `--port=N` | Puerto base (por defecto 7777). |
+| `--spawn=N` | Fuerza el punto de spawn (0–6) para pruebas. |
 
 Ejemplo de iteración visual:
 
@@ -124,10 +158,10 @@ construyen las `OmniLight3D`.
 
 ## Roadmap
 
-1. **Ahora:** pulir gunfeel y feedback (audio, recoil, impactos), cerrar el
-   vertical slice offline.
-2. **Después:** multijugador P2P — listen server, sync de estado, predicción;
-   elección de host por mejor peor-RTT; lobby Steam y relay.
+1. **Hecho:** vertical slice offline jugable (nivel, rifle, enemigo, oleadas,
+   audio, HUD) y MP0 (listen server + sync de movimiento).
+2. **Ahora:** MP1 — predicción local e interpolación con buffer; luego validación
+   de disparos en el host y lobby Steam con elección de host por mejor peor-RTT.
 3. **Al final:** campaña clásica.
 
 El detalle de fases, riesgos y límites del P2P está en [`PLAN.md`](PLAN.md).

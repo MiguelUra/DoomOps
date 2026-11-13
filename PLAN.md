@@ -161,6 +161,9 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
 - Sonido 100% procedural: disparo, disparo lejano, impacto, cabeza, click de
   cargador vacío, recarga (salida/entrada), daño, disparo enemigo, muerte
   enemiga, pasos. Autoload `Sfx` (`scripts/audio.gd`).
+- **MP0 funcionando**: listen server ENet, alta/baja de jugadores, spawns
+  deterministas, sync de transformada a 20 Hz, sprite de jugador remoto, daño
+  por RPC al dueño, muerte/respawn y contador de jugadores en el HUD.
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
 - Herramienta de QA visual: `--shot=` guarda una captura y reporta
@@ -175,9 +178,9 @@ detalle y cómo revertirlo en hardware sano.
 
 ### Siguiente
 
-1. Pulir gunfeel: tiempos de recarga/ADS, patrón de recoil, feedback de impacto.
-2. MP0: dos procesos en localhost, movimiento sincronizado sin predicción.
-3. MP1: listen server + predicción local + interpolación de remotos.
+1. MP1: predicción del jugador local + interpolación de remotos con buffer.
+2. Validación de disparos y vida en el host (dejar de confiar en el cliente).
+3. Lobby de Steam + elección de host por mejor peor-RTT.
 
 ---
 

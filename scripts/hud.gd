@@ -24,6 +24,7 @@ var announce_label: Label
 var death_label: Label
 var death_sub: Label
 var hint_label: Label
+var net_label: Label
 var damage_rect: ColorRect
 var health_panel: TextureRect
 var ammo_panel: TextureRect
@@ -109,6 +110,10 @@ func _ready() -> void:
 	hint_label = _label(root, 16, Color(0.8, 0.82, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint_label.text = "WASD mover   ·   SHIFT sprint   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   ESPACIO saltar   ·   ESC ratón"
+
+	net_label = _label(root, 18, Color(0.55, 0.85, 1.0))
+	net_label.text = "ONLINE"
+	net_label.visible = false
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -202,6 +207,9 @@ func _layout() -> void:
 	hint_label.position = Vector2(w * 0.5 - 600, h - 40)
 	hint_label.size = Vector2(1200, 24)
 
+	net_label.position = Vector2(44, 2)
+	net_label.size = Vector2(420, 26)
+
 	crosshair.position = Vector2(w * 0.5 - 40, h * 0.5 - 40)
 
 
@@ -263,6 +271,14 @@ func announce(text: String) -> void:
 	announce_label.text = text
 	announce_t = 2.4
 	announce_label.modulate.a = 1.0
+
+
+## Modo online: oculta el marcador de oleadas y muestra el número de jugadores.
+func set_online(count: int) -> void:
+	wave_label.visible = false
+	score_label.visible = false
+	net_label.visible = true
+	net_label.text = "ONLINE  ·  %d %s" % [count, "JUGADOR" if count == 1 else "JUGADORES"]
 
 
 func render_crosshair(ci: Control) -> void:

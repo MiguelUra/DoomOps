@@ -27,13 +27,13 @@ static func build(root: Node3D) -> Dictionary:
 	return {
 		"player_spawn": Vector3(0.0, 0.2, 8.0),
 		"spawn_points": [
-			Vector3(-12.0, 0.2, 8.0),
-			Vector3(12.0, 0.2, 8.0),
-			Vector3(-12.0, 0.2, -8.0),
-			Vector3(12.0, 0.2, -8.0),
-			Vector3(0.0, 0.2, -9.0),
-			Vector3(-6.0, 0.2, 1.0),
-			Vector3(6.5, 0.2, 1.0),
+			Vector3(-11.0, 0.2, 9.0),
+			Vector3(11.0, 0.2, 9.0),
+			Vector3(-11.0, 0.2, -4.0),
+			Vector3(11.0, 0.2, -3.0),
+			Vector3(0.0, 0.2, 10.0),
+			Vector3(-6.5, 0.2, -4.0),
+			Vector3(6.5, 0.2, -3.5),
 		],
 	}
 

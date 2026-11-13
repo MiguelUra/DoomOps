@@ -245,6 +245,76 @@ static func metal_texture() -> ImageTexture:
 
 # ---------------------------------------------------------------- sprites
 
+## Placeholder del jugador remoto: soldado con casco y rifle, misma resolución
+## y paleta que los enemigos para que el mundo se lea coherente.
+static func marine_texture() -> ImageTexture:
+	var img := Image.create_empty(48, 64, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var outline := Color(0.03, 0.04, 0.05, 1.0)
+	var suit := Color(0.20, 0.25, 0.24, 1.0)
+	var suit_hi := Color(0.32, 0.39, 0.36, 1.0)
+	var suit_lo := Color(0.10, 0.13, 0.13, 1.0)
+	var vest := Color(0.26, 0.29, 0.21, 1.0)
+	var helm := Color(0.30, 0.34, 0.30, 1.0)
+	var helm_hi := Color(0.45, 0.50, 0.44, 1.0)
+	var visor := Color(0.35, 0.75, 0.95, 1.0)
+	var gun := Color(0.13, 0.14, 0.16, 1.0)
+	var gun_hi := Color(0.28, 0.30, 0.33, 1.0)
+	var skin := Color(0.62, 0.45, 0.32, 1.0)
+
+	# --- silueta
+	_ellipse(img, 24, 42, 12, 14, outline)
+	_ellipse(img, 24, 18, 8, 9, outline)
+	_line(img, 14, 36, 10, 50, 6, outline)
+	_line(img, 34, 36, 38, 50, 6, outline)
+	_line(img, 19, 54, 18, 63, 7, outline)
+	_line(img, 29, 54, 30, 63, 7, outline)
+
+	# --- torso y chaleco
+	_ellipse(img, 24, 42, 10, 12, suit)
+	_rect(img, 21, 24, 6, 8, suit_lo)
+	_rect(img, 22, 24, 4, 6, skin)
+	_rect(img, 15, 33, 18, 6, suit_hi)
+	_rect(img, 16, 39, 16, 10, vest)
+	_rect(img, 16, 39, 16, 2, Color(0.36, 0.40, 0.25))
+	_rect(img, 18, 43, 4, 4, Color(0.20, 0.22, 0.16))
+	_rect(img, 26, 43, 4, 4, Color(0.20, 0.22, 0.16))
+	_rect(img, 22, 52, 4, 5, suit_lo)
+
+	# --- casco y visor
+	_ellipse(img, 24, 17, 8, 8, helm)
+	_ellipse(img, 24, 14, 7, 5, helm_hi)
+	_rect(img, 17, 17, 14, 5, Color(0.05, 0.07, 0.09))
+	_rect(img, 18, 18, 5, 3, visor)
+	_rect(img, 24, 18, 4, 3, Color(0.18, 0.45, 0.60))
+	_rect(img, 21, 23, 6, 3, skin)
+	_rect(img, 22, 25, 4, 1, Color(0.40, 0.28, 0.21))
+
+	# --- brazos
+	_line(img, 14, 36, 10, 49, 4, suit)
+	_line(img, 10, 49, 12, 54, 3, skin)
+	_line(img, 34, 36, 38, 47, 4, suit)
+	_line(img, 38, 47, 36, 52, 3, skin)
+
+	# --- rifle cruzado
+	_line(img, 8, 47, 40, 41, 4, gun)
+	_line(img, 8, 45, 40, 39, 1, gun_hi)
+	_rect(img, 30, 38, 7, 6, gun)
+	_rect(img, 20, 46, 6, 6, gun)
+	_rect(img, 37, 40, 4, 2, gun_hi)
+
+	# --- piernas y botas
+	_line(img, 19, 54, 18, 62, 5, suit)
+	_line(img, 29, 54, 30, 62, 5, suit)
+	_rect(img, 15, 61, 6, 3, outline)
+	_rect(img, 28, 61, 6, 3, outline)
+	_rect(img, 16, 61, 4, 2, suit_lo)
+	_rect(img, 29, 61, 4, 2, suit_lo)
+
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
 static func imp_texture() -> ImageTexture:
 	var img := Image.create_empty(48, 64, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))

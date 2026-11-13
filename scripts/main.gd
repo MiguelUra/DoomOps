@@ -26,24 +26,42 @@ var shot_taken := false
 var demo_fire := false
 var demo_t := 0.0
 
+# --- red
+var net_mode := ""
+var net_ip := ""
+var net_port := Net.DEFAULT_PORT
+var peers := {}  # peer_id -> Player
+var spawn_override := -1
+var offline_spawn := Vector3(0, 0.2, 8)
+
 
 func _ready() -> void:
 	_setup_input()
-	if not ("--noenv" in OS.get_cmdline_user_args()):
-		_setup_environment()
+	_setup_environment()
 
 	var data: Dictionary = LevelBuilder.build(self)
 	spawn_points = data.spawn_points
+	offline_spawn = data.player_spawn
 
-	player = PlayerScript.new()
-	add_child(player)
-	player.set_spawn(data.player_spawn)
-	player.died.connect(_on_player_died)
+	_parse_net_args()
+	if net_mode != "":
+		Net.peer_joined.connect(_on_peer_joined)
+		Net.peer_left.connect(_on_peer_left)
+		Net.connected_ok.connect(_on_net_connected)
+		Net.connect_failed.connect(_on_net_failed)
+		if net_mode == "host":
+			Net.start_host(net_port)
+		else:
+			Net.start_client(net_ip, net_port)
+
+	_spawn_local_player()
 
 	hud = HudScript.new()
 	add_child(hud)
 	hud.bind(player, self)
 	player.hud = hud
+	if Net.online:
+		hud.set_online(peers.size())
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
@@ -57,6 +75,121 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	wave_delay = 1.2
+
+
+# ---------------------------------------------------------------- red
+
+func _parse_net_args() -> void:
+	for arg in OS.get_cmdline_user_args():
+		if arg == "--host":
+			net_mode = "host"
+		elif arg.begins_with("--join="):
+			net_mode = "client"
+			net_ip = arg.substr(7)
+		elif arg.begins_with("--port="):
+			net_port = arg.substr(7).to_int()
+		elif arg.begins_with("--spawn="):
+			spawn_override = arg.substr(8).to_int()
+
+
+func _spawn_local_player() -> void:
+	player = PlayerScript.new()
+	player.is_local = true
+	player.net_id = multiplayer.get_unique_id() if Net.online else 1
+	player.name = "P_%d" % player.net_id
+	player.died.connect(_on_player_died)
+	add_child(player)
+	if Net.online:
+		var idx := absi(player.net_id) % spawn_points.size()
+		if spawn_override >= 0:
+			idx = spawn_override % spawn_points.size()
+		player.set_spawn(spawn_points[idx])
+		player.face_center()
+	else:
+		player.set_spawn(offline_spawn)
+	peers[player.net_id] = player
+
+
+## Spawn determinista: los mismos ids caen en el mismo punto en todos los peers.
+func _spawn_for(id: int) -> Vector3:
+	return spawn_points[absi(id) % spawn_points.size()]
+
+
+func _spawn_remote(id: int) -> void:
+	if not Net.online or id == multiplayer.get_unique_id() or peers.has(id):
+		return
+	var p = PlayerScript.new()
+	p.is_local = false
+	p.net_id = id
+	p.name = "P_%d" % id
+	add_child(p)
+	p.set_spawn(_spawn_for(id))
+	p.face_center()
+	p.net_pos = p.position
+	peers[id] = p
+	print("[net] jugador remoto %d" % id)
+	if hud != null:
+		hud.set_online(peers.size())
+
+
+func _remove_remote(id: int) -> void:
+	var n = peers.get(id)
+	if n != null:
+		n.queue_free()
+		peers.erase(id)
+	if hud != null and Net.online:
+		hud.set_online(peers.size())
+
+
+func _on_peer_joined(id: int) -> void:
+	# En un cliente este señal también puede dispararse; el roster autoritativo
+	# llega por RPC del host, así que aquí solo actúa el servidor.
+	if not Net.is_host:
+		return
+	_spawn_remote(id)
+	# el host manda el alta al resto y la lista existente al recién llegado
+	rpc_spawn.rpc(id)
+	var ids: Array = []
+	for k in peers.keys():
+		ids.append(k)
+	rpc_roster.rpc_id(id, ids)
+	if hud != null:
+		hud.announce("JUGADOR %d ENTRA" % id)
+
+
+func _on_peer_left(id: int) -> void:
+	_remove_remote(id)
+	if Net.is_host:
+		rpc_despawn.rpc(id)
+	if hud != null:
+		hud.announce("JUGADOR %d SALE" % id)
+
+
+func _on_net_connected() -> void:
+	print("[net] conectado como ", multiplayer.get_unique_id())
+	if hud != null:
+		hud.announce("CONECTADO")
+
+
+func _on_net_failed() -> void:
+	if hud != null:
+		hud.announce("NO SE PUDO CONECTAR")
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_spawn(id: int) -> void:
+	_spawn_remote(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_roster(ids: Array) -> void:
+	for id in ids:
+		_spawn_remote(id)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_despawn(id: int) -> void:
+	_remove_remote(id)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -74,18 +207,19 @@ func _process(delta: float) -> void:
 	if player == null:
 		return
 
-	# oleadas
-	if not spawn_queue.is_empty():
-		spawn_timer -= delta
-		if spawn_timer <= 0.0:
-			spawn_timer = 0.45
-			_spawn_enemy(spawn_queue.pop_front())
-	elif alive_enemies == 0:
-		wave_delay -= delta
-		if wave_delay <= 0.0:
-			_start_wave()
-	elif alive_enemies > 0 and spawn_queue.is_empty() and wave_delay > 0.0:
-		wave_delay = 0.0
+	# oleadas (solo offline: en MP0 los enemigos son locales y desincronizarían)
+	if not Net.online:
+		if not spawn_queue.is_empty():
+			spawn_timer -= delta
+			if spawn_timer <= 0.0:
+				spawn_timer = 0.45
+				_spawn_enemy(spawn_queue.pop_front())
+		elif alive_enemies == 0:
+			wave_delay -= delta
+			if wave_delay <= 0.0:
+				_start_wave()
+		elif alive_enemies > 0 and spawn_queue.is_empty() and wave_delay > 0.0:
+			wave_delay = 0.0
 
 	# respawn
 	if not player.alive and respawn_timer > 0.0:
