@@ -186,9 +186,12 @@ detalle y cómo revertirlo en hardware sano.
 
 ## 9. Próximos 3 pasos concretos
 
-1. Instalar Godot 4.7, TrenchBroom, func_godot y Git. Crear el repo.
-2. Montar la sala de test (semana 1) y el controller a tick fijo.
-3. Conseguir 3 texturas CC0 y 1 sprite placeholder para validar el look.
+1. **MP1**: buffer de interpolación para remotos (jitter) y predicción del
+   jugador local cuando haya latencia real (>80 ms).
+2. **Autoridad**: validar disparos y vida en el host, en vez de confiar en el
+   cliente que dispara.
+3. **Contenido**: segunda arma (SMG) y una segunda zona/altura en el mapa antes
+   de tocar Steam.
 
 Cuando la sala de test se vea bien y el rifle se sienta bien, se vuelve a este documento y se
 planifica el multijugador con datos reales en la mano.
