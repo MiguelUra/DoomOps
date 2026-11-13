@@ -97,7 +97,8 @@ predicción ni lag compensation todavía** (eso es MP1/MP2).
 
 Qué funciona ya: alta/baja de jugadores, spawns deterministas, movimiento
 interpolado, etiqueta con el id, daño entre jugadores (el disparo pide al dueño
-aplicar el daño), muerte y respawn, contador de jugadores en el HUD.
+aplicar el daño), muerte y respawn, contador de jugadores, marcador de bajas y
+killfeed.
 
 Qué falta: predicción/reconciliación, validación de disparos en el host, armas
 servidas por el host, lobby de Steam y elección de host por mejor conexión. Las

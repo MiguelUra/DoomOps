@@ -31,6 +31,7 @@ var net_mode := ""
 var net_ip := ""
 var net_port := Net.DEFAULT_PORT
 var peers := {}  # peer_id -> Player
+var scores := {}  # peer_id -> kills
 var spawn_override := -1
 var offline_spawn := Vector3(0, 0.2, 8)
 
@@ -275,6 +276,28 @@ func _on_player_died() -> void:
 	respawn_timer = 3.0
 	if hud != null:
 		hud.announce("")
+
+
+## Marcador online. Lo actualizan todos los peers al recibir la muerte.
+func register_kill(killer: int, victim: int) -> void:
+	if killer != 0:
+		scores[killer] = scores.get(killer, 0) + 1
+	if hud != null:
+		hud.killfeed(killer, victim)
+		if killer == player.net_id:
+			hud.announce("BAJA")
+	_update_score()
+
+
+func _update_score() -> void:
+	if hud == null:
+		return
+	var ids: Array = scores.keys()
+	ids.sort_custom(func(a, b): return scores[a] > scores[b])
+	var parts: Array[String] = []
+	for id in ids:
+		parts.append("J%d %d" % [id, scores[id]])
+	hud.set_score("   ·   ".join(parts))
 
 
 func _save_shot() -> void:

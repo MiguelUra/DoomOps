@@ -25,6 +25,8 @@ var death_label: Label
 var death_sub: Label
 var hint_label: Label
 var net_label: Label
+var score_line: Label
+var killfeed_box: VBoxContainer
 var damage_rect: ColorRect
 var health_panel: TextureRect
 var ammo_panel: TextureRect
@@ -114,6 +116,16 @@ func _ready() -> void:
 	net_label = _label(root, 18, Color(0.55, 0.85, 1.0))
 	net_label.text = "ONLINE"
 	net_label.visible = false
+
+	score_line = _label(root, 22, Color(0.95, 0.82, 0.5))
+	score_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_line.visible = false
+
+	killfeed_box = VBoxContainer.new()
+	killfeed_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	killfeed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
+	killfeed_box.add_theme_constant_override("separation", 2)
+	root.add_child(killfeed_box)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
@@ -210,6 +222,12 @@ func _layout() -> void:
 	net_label.position = Vector2(44, 2)
 	net_label.size = Vector2(420, 26)
 
+	score_line.position = Vector2(w * 0.5 - 400, 18)
+	score_line.size = Vector2(800, 30)
+
+	killfeed_box.position = Vector2(w - 520, 10)
+	killfeed_box.size = Vector2(500, 200)
+
 	crosshair.position = Vector2(w * 0.5 - 40, h * 0.5 - 40)
 
 
@@ -279,6 +297,23 @@ func set_online(count: int) -> void:
 	score_label.visible = false
 	net_label.visible = true
 	net_label.text = "ONLINE  ·  %d %s" % [count, "JUGADOR" if count == 1 else "JUGADORES"]
+	score_line.visible = true
+
+
+func set_score(text: String) -> void:
+	score_line.text = text
+
+
+## Últimas bajas, arriba a la derecha. Se desvanecen solas.
+func killfeed(killer: int, victim: int) -> void:
+	var l := _label(killfeed_box, 20, Color(0.88, 0.92, 0.96))
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.text = "J%d   ▸   J%d" % [killer, victim]
+	l.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var tw := l.create_tween()
+	tw.tween_interval(4.0)
+	tw.tween_property(l, "modulate:a", 0.0, 0.9)
+	tw.tween_callback(l.queue_free)
 
 
 func render_crosshair(ci: Control) -> void:

@@ -38,6 +38,7 @@ var net_yaw := 0.0
 var net_accum := 0.0
 var net_sprite: Sprite3D
 var net_got_state := false
+var last_attacker := 0
 
 var head: Node3D
 var camera: Camera3D
@@ -341,14 +342,15 @@ func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: 
 ## El que dispara pide al dueño del jugador que aplique el daño. En MP2 esto
 ## pasará por el host para que sea autoritativo; en MP0 alcanza para probar.
 @rpc("any_peer", "call_remote", "reliable")
-func net_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO) -> void:
+func net_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO, attacker: int = 0) -> void:
 	if not is_local:
 		return
+	last_attacker = attacker if attacker != 0 else last_attacker
 	take_damage(amount, hit_pos)
 
 
 func apply_net_damage(amount: float, hit_pos := Vector3.ZERO) -> void:
-	net_damage.rpc_id(net_id, amount, hit_pos)
+	net_damage.rpc_id(net_id, amount, hit_pos, multiplayer.get_unique_id())
 
 
 # ---------------------------------------------------------------- combate
@@ -393,7 +395,17 @@ func _die() -> void:
 	gun.visible = false
 	flash.visible = false
 	Sfx.play("hurt", -4.0, 0.72)
+	if Net.online:
+		net_death.rpc(net_id, last_attacker)
 	died.emit()
+
+
+## La víctima avisa de su propia muerte a todos. En MP1 lo validará el host; en
+## MP0 alcanza para que el marcador y el killfeed cuadren.
+@rpc("any_peer", "call_local", "reliable")
+func net_death(victim: int, killer: int) -> void:
+	if get_parent() != null and get_parent().has_method("register_kill"):
+		get_parent().register_kill(killer, victim)
 
 
 func respawn() -> void:
