@@ -1,0 +1,12 @@
+# Godot
+.godot/
+export.cfg
+export_presets.cfg
+*.translation
+
+# macOS
+.DS_Store
+
+# Capturas de iteración (las de referencia sí se versionan)
+shots/*.png
+!shots/ref/

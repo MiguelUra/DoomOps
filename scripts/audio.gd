@@ -1,0 +1,195 @@
+extends Node
+## Audio 100% procedural (sin assets). Sintetiza cada efecto al arrancar y los
+## reproduce desde pools de reproductores 2D (interfaz/jugador) y 3D (mundo).
+
+const RATE := 22050
+const POOL_2D := 8
+const POOL_3D := 14
+
+var streams := {}
+
+var _p2d: Array[AudioStreamPlayer] = []
+var _p3d: Array[AudioStreamPlayer3D] = []
+var _rng := RandomNumberGenerator.new()
+
+
+func _ready() -> void:
+	_rng.seed = 90210
+
+	streams["shot"] = _gen_shot()
+	streams["shot_far"] = _gen_shot_far()
+	streams["hit"] = _gen_hit()
+	streams["headshot"] = _gen_headshot()
+	streams["empty"] = _gen_click(0.10, 1400.0)
+	streams["reload_out"] = _gen_click(0.12, 900.0)
+	streams["reload_in"] = _gen_click(0.14, 620.0)
+	streams["hurt"] = _gen_hurt()
+	streams["enemy_shot"] = _gen_enemy_shot()
+	streams["enemy_die"] = _gen_enemy_die()
+	streams["step"] = _gen_step()
+	streams["pickup"] = _gen_pickup()
+
+	for i in POOL_2D:
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		_p2d.append(p)
+
+	for i in POOL_3D:
+		var p := AudioStreamPlayer3D.new()
+		p.unit_size = 6.0
+		p.max_distance = 55.0
+		p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		add_child(p)
+		_p3d.append(p)
+
+
+# ---------------------------------------------------------------- API
+
+func play(sound: String, volume_db := -4.0, pitch := 1.0) -> void:
+	if not streams.has(sound):
+		return
+	var p := _free_2d()
+	if p == null:
+		return
+	p.stream = streams[sound]
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.play()
+
+
+func play_at(sound: String, pos: Vector3, volume_db := -6.0, pitch := 1.0) -> void:
+	if not streams.has(sound):
+		return
+	var p := _free_3d()
+	if p == null:
+		return
+	p.stream = streams[sound]
+	p.global_position = pos
+	p.volume_db = volume_db
+	p.pitch_scale = pitch
+	p.play()
+
+
+func _free_2d() -> AudioStreamPlayer:
+	for p in _p2d:
+		if not p.playing:
+			return p
+	return _p2d[0]
+
+
+func _free_3d() -> AudioStreamPlayer3D:
+	for p in _p3d:
+		if not p.playing:
+			return p
+	return _p3d[0]
+
+
+# ---------------------------------------------------------------- síntesis
+
+func _wav(build: Callable, seconds: float) -> AudioStreamWAV:
+	var count := int(RATE * seconds)
+	var buf := PackedFloat32Array()
+	buf.resize(count)
+	for i in count:
+		buf[i] = build.call(float(i) / float(RATE))
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	for i in count:
+		bytes.encode_s16(i * 2, int(clampf(buf[i], -1.0, 1.0) * 32000.0))
+	var s := AudioStreamWAV.new()
+	s.format = AudioStreamWAV.FORMAT_16_BITS
+	s.mix_rate = RATE
+	s.stereo = false
+	s.data = bytes
+	return s
+
+
+func _gen_shot() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 26.0)
+		var crack: float = exp(-t * 220.0)
+		var n := _rng.randf_range(-1.0, 1.0)
+		state.lp = lerpf(state.lp, n, 0.55)
+		var f: float = lerpf(170.0, 52.0, minf(t / 0.16, 1.0))
+		var body: float = sin(TAU * f * t)
+		return tanh((state.lp * env * 0.9 + body * env * 0.8 + n * crack * 0.7) * 2.2)
+	return _wav(cb, 0.30)
+
+
+func _gen_shot_far() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 14.0)
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.12)
+		return tanh((state.lp * env + sin(TAU * 90.0 * t) * env * 0.35) * 1.6)
+	return _wav(cb, 0.55)
+
+
+func _gen_hit() -> AudioStreamWAV:
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 55.0)
+		return (sin(TAU * 1150.0 * t) * 0.6 + sin(TAU * 1720.0 * t) * 0.4) * env
+	return _wav(cb, 0.09)
+
+
+func _gen_headshot() -> AudioStreamWAV:
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 40.0)
+		var v: float = sin(TAU * 1900.0 * t) * 0.55 + sin(TAU * 2500.0 * t) * 0.45
+		var ping: float = sin(TAU * 1300.0 * t) * exp(-t * 12.0) * 0.4
+		return (v * env + ping) * 0.8
+	return _wav(cb, 0.18)
+
+
+func _gen_click(seconds: float, freq: float) -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * (60.0 / seconds))
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.5)
+		return (state.lp * 0.6 + sin(TAU * freq * t) * 0.35) * env
+	return _wav(cb, seconds)
+
+
+func _gen_hurt() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 16.0)
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.2)
+		return (sin(TAU * 95.0 * t) * 0.7 + state.lp * 0.5) * env
+	return _wav(cb, 0.35)
+
+
+func _gen_enemy_shot() -> AudioStreamWAV:
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 34.0)
+		var f: float = lerpf(420.0, 130.0, minf(t / 0.12, 1.0))
+		var v: float = sin(TAU * f * t)
+		return tanh((v * 0.8 + _rng.randf_range(-1.0, 1.0) * 0.35) * env * 1.6)
+	return _wav(cb, 0.20)
+
+
+func _gen_enemy_die() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 5.5)
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.18)
+		var f: float = lerpf(260.0, 55.0, minf(t / 0.6, 1.0))
+		return tanh((sin(TAU * f * t) * 0.7 + state.lp * 0.6) * env * 1.5)
+	return _wav(cb, 0.75)
+
+
+func _gen_step() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 75.0)
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.35)
+		return state.lp * env * 0.7
+	return _wav(cb, 0.07)
+
+
+func _gen_pickup() -> AudioStreamWAV:
+	var cb := func(t: float) -> float:
+		var env: float = exp(-t * 22.0)
+		return (sin(TAU * 880.0 * t) * 0.5 + sin(TAU * 1320.0 * t) * 0.5) * env
+	return _wav(cb, 0.20)

@@ -1,0 +1,246 @@
+extends CanvasLayer
+## HUD minimalista: vida, munición, oleada, score, crosshair dinámico,
+## hitmarker, flash de daño y pantalla de muerte.
+
+var player
+var main
+
+class Crosshair extends Control:
+	var hud
+
+	func _draw() -> void:
+		if hud != null:
+			hud.render_crosshair(self)
+
+var health_num: Label
+var health_cap: Label
+var hp_bar_bg: ColorRect
+var hp_bar: ColorRect
+var ammo_num: Label
+var ammo_cap: Label
+var wave_label: Label
+var score_label: Label
+var announce_label: Label
+var death_label: Label
+var death_sub: Label
+var hint_label: Label
+var damage_rect: ColorRect
+var crosshair: Control
+
+var hit_alpha := 0.0
+var hit_headshot := false
+var damage_alpha := 0.0
+var announce_t := 0.0
+var hint_t := 11.0
+
+
+func _ready() -> void:
+	layer = 2
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(root)
+
+	damage_rect = ColorRect.new()
+	damage_rect.color = Color(0.55, 0.02, 0.02, 0.0)
+	damage_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	damage_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(damage_rect)
+
+	crosshair = Crosshair.new()
+	crosshair.hud = self
+	crosshair.size = Vector2(80, 80)
+	crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(crosshair)
+
+	health_cap = _label(root, 16, Color(0.75, 0.78, 0.82))
+	health_cap.text = "VIDA"
+	health_num = _label(root, 62, Color(0.95, 0.96, 0.94))
+	health_num.text = "100"
+
+	hp_bar_bg = ColorRect.new()
+	hp_bar_bg.color = Color(0.08, 0.08, 0.09, 0.85)
+	hp_bar_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hp_bar_bg)
+
+	hp_bar = ColorRect.new()
+	hp_bar.color = Color(0.85, 0.22, 0.12, 1.0)
+	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(hp_bar)
+
+	ammo_cap = _label(root, 16, Color(0.75, 0.78, 0.82))
+	ammo_cap.text = "MUNICIÓN"
+	ammo_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ammo_num = _label(root, 62, Color(0.98, 0.82, 0.42))
+	ammo_num.text = "30"
+	ammo_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+
+	wave_label = _label(root, 26, Color(0.95, 0.75, 0.4))
+	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	wave_label.text = "OLEADA 1"
+
+	score_label = _label(root, 18, Color(0.7, 0.72, 0.75))
+	score_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	score_label.text = "SCORE 0"
+
+	announce_label = _label(root, 64, Color(1.0, 0.45, 0.2))
+	announce_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	announce_label.modulate.a = 0.0
+
+	death_label = _label(root, 78, Color(0.85, 0.1, 0.06))
+	death_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_label.text = "HAS MUERTO"
+	death_label.visible = false
+
+	death_sub = _label(root, 20, Color(0.8, 0.8, 0.8))
+	death_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	death_sub.text = "reapareciendo…"
+	death_sub.visible = false
+
+	hint_label = _label(root, 16, Color(0.8, 0.82, 0.85))
+	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint_label.text = "WASD mover   ·   SHIFT sprint   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   ESPACIO saltar   ·   ESC ratón"
+
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func bind(p, m) -> void:
+	player = p
+	main = m
+	player.damaged.connect(_on_damaged)
+	player.weapon.hit_confirmed.connect(_on_hit)
+	player.weapon.ammo_changed.connect(_on_ammo_changed)
+
+
+func _label(parent: Control, size: int, color: Color) -> Label:
+	var l := Label.new()
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_constant_override("outline_size", 7)
+	l.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.9))
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(l)
+	return l
+
+
+func _layout() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var w := vp.x
+	var h := vp.y
+
+	health_cap.position = Vector2(44, h - 172)
+	health_cap.size = Vector2(220, 24)
+	health_num.position = Vector2(40, h - 156)
+	health_num.size = Vector2(240, 80)
+
+	hp_bar_bg.position = Vector2(44, h - 78)
+	hp_bar_bg.size = Vector2(250, 10)
+	hp_bar.position = Vector2(44, h - 78)
+	hp_bar.size = Vector2(250, 10)
+
+	ammo_cap.position = Vector2(w - 284, h - 172)
+	ammo_cap.size = Vector2(240, 24)
+	ammo_num.position = Vector2(w - 284, h - 156)
+	ammo_num.size = Vector2(240, 80)
+
+	wave_label.position = Vector2(w * 0.5 - 250, 20)
+	wave_label.size = Vector2(500, 36)
+	score_label.position = Vector2(w * 0.5 - 250, 56)
+	score_label.size = Vector2(500, 26)
+
+	announce_label.position = Vector2(w * 0.5 - 450, h * 0.24)
+	announce_label.size = Vector2(900, 90)
+
+	death_label.position = Vector2(w * 0.5 - 450, h * 0.36)
+	death_label.size = Vector2(900, 100)
+	death_sub.position = Vector2(w * 0.5 - 450, h * 0.36 + 104)
+	death_sub.size = Vector2(900, 30)
+
+	hint_label.position = Vector2(w * 0.5 - 600, h - 40)
+	hint_label.size = Vector2(1200, 24)
+
+	crosshair.position = Vector2(w * 0.5 - 40, h * 0.5 - 40)
+
+
+func _process(delta: float) -> void:
+	if player == null:
+		return
+
+	var hp := clampf(player.health, 0.0, player.MAX_HEALTH)
+	health_num.text = str(int(round(hp)))
+	hp_bar.size.x = 250.0 * (hp / player.MAX_HEALTH)
+	hp_bar.color = Color(0.85, 0.22, 0.12) if hp > 35.0 else Color(1.0, 0.15, 0.08)
+
+	var w = player.weapon
+	if w != null:
+		ammo_num.text = str(w.ammo)
+		ammo_num.add_theme_color_override("font_color",
+			Color(1.0, 0.25, 0.15) if w.ammo <= 5 else Color(0.98, 0.82, 0.42))
+
+	if main != null:
+		wave_label.text = "OLEADA %d" % main.wave
+		score_label.text = "SCORE %d" % main.score
+
+	hit_alpha = move_toward(hit_alpha, 0.0, delta * 5.0)
+	damage_alpha = move_toward(damage_alpha, 0.0, delta * 2.2)
+	damage_rect.color.a = damage_alpha
+
+	if announce_t > 0.0:
+		announce_t -= delta
+		announce_label.modulate.a = clampf(announce_t * 1.5, 0.0, 1.0)
+
+	death_label.visible = not player.alive
+	death_sub.visible = not player.alive
+
+	if hint_t > 0.0:
+		hint_t -= delta
+		hint_label.modulate.a = clampf(hint_t * 0.7, 0.0, 1.0)
+	else:
+		hint_label.modulate.a = 0.0
+
+	crosshair.queue_redraw()
+
+
+func _on_damaged(amount: float) -> void:
+	damage_alpha = clampf(damage_alpha + 0.18 + amount * 0.006, 0.0, 0.6)
+
+
+func _on_hit(headshot: bool) -> void:
+	hit_alpha = 1.0
+	hit_headshot = headshot
+	Sfx.play("headshot" if headshot else "hit", -11.0,
+		randf_range(1.6, 1.75) if headshot else randf_range(0.96, 1.06))
+
+
+func _on_ammo_changed(_mag: int, _reserve: int) -> void:
+	pass
+
+
+func announce(text: String) -> void:
+	announce_label.text = text
+	announce_t = 2.4
+	announce_label.modulate.a = 1.0
+
+
+func render_crosshair(ci: Control) -> void:
+	var c := Vector2(40, 40)
+	var ads: float = player.ads if player != null else 0.0
+	var gap := 5.0
+	if player != null and player.weapon != null:
+		gap = clampf(4.0 + player.weapon.get_spread() * 850.0, 4.0, 26.0)
+	var ln := 7.0
+	var col := Color(1, 1, 1, 0.85 * (1.0 - ads * 0.9))
+
+	ci.draw_line(c + Vector2(-gap - ln, 0), c + Vector2(-gap, 0), col, 2.0)
+	ci.draw_line(c + Vector2(gap, 0), c + Vector2(gap + ln, 0), col, 2.0)
+	ci.draw_line(c + Vector2(0, -gap - ln), c + Vector2(0, -gap), col, 2.0)
+	ci.draw_line(c + Vector2(0, gap), c + Vector2(0, gap + ln), col, 2.0)
+	ci.draw_circle(c, 1.4, Color(1, 1, 1, 0.7 * (1.0 - ads * 0.9)))
+
+	if hit_alpha > 0.01:
+		var hc := Color(1.0, 0.35, 0.2, hit_alpha) if hit_headshot else Color(1.0, 0.92, 0.45, hit_alpha)
+		ci.draw_line(c + Vector2(-15, -15), c + Vector2(-6, -6), hc, 2.5)
+		ci.draw_line(c + Vector2(15, -15), c + Vector2(6, -6), hc, 2.5)
+		ci.draw_line(c + Vector2(-15, 15), c + Vector2(-6, 6), hc, 2.5)
+		ci.draw_line(c + Vector2(15, 15), c + Vector2(6, 6), hc, 2.5)

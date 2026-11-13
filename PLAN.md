@@ -1,0 +1,191 @@
+# Proyecto FPS — Plan v1 (solo dev, aprendiendo, placeholders, P2P)
+
+> Objetivo: FPS con *feel* de CoD clásico (MW2/MW3, BO1/BO2) y estética híbrida 2.5D tipo Doom,
+> con iluminación moderna y sin pixelado agresivo.
+> Orden: niveles de prueba → multijugador → campaña.
+> Realidad: 1 persona, aprendiendo, arte placeholder. El plan se recorta a un **vertical slice**.
+
+---
+
+## 0. Los tres cambios respecto al plan ideal
+
+1. **El alcance se divide por 10.** Un solo dev aprendiendo no hace 6v6 con killstreaks. El objetivo
+   realista es: **1 mapa, 1 arma, 2 enemigos, 1 modo 1v1/2v2**. Todo lo demás es fase 2+.
+2. **P2P con mejor host = listen server con elección de host.** Es la forma correcta y más barata,
+   pero tiene límites que hay que aceptar desde ya (ver §4).
+3. **No se toca netcode hasta que el disparo se sienta bien en solitario.** El error más caro para
+   un dev solo es pasar 3 meses en red antes de saber si el juego es divertido.
+
+---
+
+## 1. Stack concreto
+
+| Pieza | Elección | Por qué |
+|---|---|---|
+| Motor | **Godot 4.7+ (Forward+)** | Gratis, iteración instantánea, GDScript para aprender, 3D suficiente para este look |
+| Niveles | **TrenchBroom + func_godot** | Blockout tipo Quake/Doom en minutos; entidades y triggers desde el editor |
+| Red | **Godot multiplayer + Steam** (SteamMultiplayerPeer / GodotSteam) | Steam da lobby, NAT traversal, relay y elección de ruta gratis |
+| Netcode avanzado | **netfox** (cuando toque predicción/lag comp) | MIT, tick consistente, rollback, ejemplos de FPS |
+| 3D | Blender (solo para placeholders o render a sprite) | — |
+| 2D / texturas | Aseprite o Krita | — |
+| Audio | Audacity / Reaper + buses de Godot | El feel es 50% audio |
+| Control de versiones | Git + repo privado | Desde el minuto 1 |
+
+Alternativa a Steam si no quieres depender de la tienda: **Epic Online Services P2P** (gratis, NAT punch + relay,
+cross-platform) o **noray** (relay de netfox). Para empezar, Steam es lo más simple.
+
+---
+
+## 2. Definición del vertical slice (lo único que importa ahora)
+
+**"Slice 0.1" — debe caber en 6–8 semanas de trabajo real.**
+
+- 1 mapa de ~5 minutos, hecho en TrenchBroom, con 3 zonas y una puerta.
+- 1 arma (rifle) con: ADS, recoil pattern, viewmodel sprite, fogonazo con luz, casquillos, decals, hitmarker.
+- 2 enemigos: uno melee que corre y uno a distancia que hace cover básico.
+- 1 modo: **1v1 o 2v2, P2P, host elegido por mejor conexión**.
+- HUD mínimo: vida, munición, crosshair dinámico, killfeed, scoreboard.
+- Menú: host / unirse por lobby de Steam, elegir mapa, salir.
+
+**Fuera de alcance explícitamente:** campaña, cinemáticas, perks, loadouts, progresión, killstreaks,
+killcam, 8 direcciones de sprite, matchmaking público, anti-cheat, consolas, móvil.
+
+---
+
+## 3. El look con placeholders (cómo validarlo sin arte)
+
+No necesitas arte final para saber si el look funciona. Necesitas **una sala de test**:
+
+1. Pasillo de 3×3×20 m con geometría facetada (flat shading, sin curvas).
+2. 3 texturas CC0 de 64–128 px (pared, suelo, metal) con nearest + mipmaps + aniso 4x.
+3. 1 sprite billboard de enemigo (aunque sea un recorte feo) de 256 px de alto.
+4. Iluminación: lightmap horneado + 2 luces dinámicas + SSAO + bloom + niebla volumétrica.
+5. Un fogonazo de arma que ilumine la pared y proyecte sombra.
+
+Si esa sala se ve bien, el proyecto es viable. Si no, se corrige el render **antes** de producir arte.
+Regla: **geometría facetada + texels grandes + luz moderna**, nunca "pantalla pixelada".
+
+Assets placeholder aceptables: texturas de Quake/OpenGameArt (CC0), enemigos como cápsulas o sprites
+de 1 frame, armas como rectángulos. Lo importante es el *timing*, el recoil y el sonido.
+
+---
+
+## 4. Multijugador P2P con "mejor conexión"
+
+### Qué significa en la práctica
+
+**Listen server host-authoritative:** uno de los jugadores es servidor y cliente a la vez. El host
+manda; los demás predicen su propio movimiento y se corrigen con el estado del host.
+
+### Cómo se elige el host
+
+1. Se crea un **lobby de Steam** (4–8 jugadores).
+2. Cada peer mide RTT contra los demás (ping ligero por el relay de Steam).
+3. Se calcula una puntuación por candidato: `max(RTT a los demás)` — minimizar el peor ping, no la media.
+   Eso protege al jugador con peor conexión de quedar injugable.
+4. Gana el de menor puntuación. Ese arranca el listen server en un puerto virtual.
+5. El resto se conecta vía Steam P2P. Steam Datagram Relay hace NAT traversal, oculta IPs y elige ruta.
+
+### Límites que hay que aceptar
+
+- **Ventaja de host**: el host tiene 0 ms de latencia contra sí mismo. Aceptable entre amigos, no para competitivo.
+- **Sin host migration al principio.** Si el host se cae, se acaba la partida. Se añade después.
+- **Trampas**: en P2P el host puede hacer lo que quiera. No hay anti-cheat posible. Es el precio de no pagar servidores.
+- **Escalado**: 2v2 va fino; 4v4 empieza a doler si el host no tiene buena subida. El límite real es la **subida del host**.
+
+### Orden de implementación de red
+
+| Etapa | Qué se hace | Criterio |
+|---|---|---|
+| MP0 | 2 procesos en localhost, movimiento sincronizado sin predicción | Se ven los dos jugadores moverse |
+| MP1 | Listen server + predicción del jugador local + interpolación de remotos | Se siente instantáneo con 60 ms simulados |
+| MP2 | Disparos validados en el host, daño, respawn, rondas | 1v1 jugable con un amigo |
+| MP3 | Lobby Steam + elección de host + relay | 2v2 online sin abrir puertos |
+| MP4 | Lag compensation (rewind de hitboxes) | Se acierta a lo que ves, no a lo que fue |
+
+**No metas netfox en MP0.** Primero entiende el modelo con la API de Godot; netfox entra en MP1/MP2
+cuando la predicción manual se te quede corta.
+
+---
+
+## 5. Roadmap de 8 semanas (aprender haciendo)
+
+| Semana | Entregable | Aprendes |
+|---|---|---|
+| 1 | Godot instalado, repo, mapa de 1 sala en TrenchBroom, controller a tick fijo | Nodos, escenas, `_physics_process`, input |
+| 2 | Movimiento completo: sprint, ADS, salto, cámara a refresco del monitor, FOV | Matemáticas 3D, lerp, spring de cámara |
+| 3 | Rifle hitscan: cadencia, recoil pattern, dispersión, recarga, viewmodel | Recursos `.tres`, máquinas de estado, animación |
+| 4 | Enemigo 1 (melee) con navegación y muerte; daño y hitmarker | NavigationAgent3D, señales, feedback |
+| 5 | Enemigo 2 (rango) con cover básico; sala de luz y post-proceso | IA simple, lightmaps, shaders |
+| 6 | Loop de partida offline: spawns, rondas, score, HUD | Game state, UI, audio buses |
+| 7 | MP0 + MP1: listen server, predicción, interpolación | Multiplayer API, tick, RPC |
+| 8 | Lobby Steam + elección de host; test 1v1 con un amigo | Steamworks, NAT, RTT |
+
+Si una semana se desborda, **se recorta el alcance, no se alarga la fase**. El enemigo 2 puede
+esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
+
+---
+
+## 6. Reglas de disciplina (las que salvan el proyecto)
+
+1. **Una cosa nueva por semana.** No arrancar red y arte a la vez.
+2. **Nada de campaña hasta que el 1v1 sea divertido.** La campaña multiplica por 10 el trabajo de contenido.
+3. **Nada de arte final hasta validar el look.** Placeholders hasta la semana 5.
+4. **Cada viernes: build jugable + vídeo de 30 s.** Si no hay vídeo, no hay progreso real.
+5. **Timebox al netcode.** Si una etapa de red pasa de 2 semanas, se simplifica (menos features, no más código).
+6. **Presupuesto de rendimiento fijo:** 144 fps en 1080p con 8 jugadores. Si baja, se recorta luz, no geometría.
+7. **El repo manda.** Nada de escenas duplicadas "prueba_final_v2".
+
+---
+
+## 7. Riesgos y antídotos
+
+| Riesgo | Antídoto |
+|---|---|
+| El netcode se come el proyecto | Empezar en la semana 7, timebox, P2P listen server en vez de dedicado |
+| El look no convence | Sala de luz en la semana 1, antes de producir nada |
+| Volumen de arte | Placeholders + pipeline 3D→sprite cuando haya arte; 4 direcciones, no 8, al principio |
+| Scope creep (perks, streaks, Talents...) | Lista "fuera de alcance" escrita y visible en el README |
+| Aprender Godot y hacer un FPS a la vez | Tutoriales solo de los sistemas que necesitas esa semana, no cursos completos |
+| Pérdida de motivación | Build jugable semanal; enseñarlo a alguien cada 2 semanas |
+
+---
+
+## 8. Estado actual (actualizado)
+
+### Hecho
+
+- Vertical slice offline jugable: nivel de 3 zonas generado por código, rifle
+  hitscan con ADS/recoil/recarga, enemigo billboard con LOS y strafe, HUD con
+  hitmarker, loop de oleadas.
+- Sonido 100% procedural: disparo, disparo lejano, impacto, cabeza, click de
+  cargador vacío, recarga (salida/entrada), daño, disparo enemigo, muerte
+  enemiga, pasos. Autoload `Sfx` (`scripts/audio.gd`).
+- Look validado con placeholders: geometría facetada + texels de 64 px +
+  sombreado plano por shader + charcos de luz horneados + glow.
+- Herramienta de QA visual: `--shot=` guarda una captura y reporta
+  `max/avg/black%` para medir exposición sin mirar a ojo.
+
+### Limitación conocida del hardware de desarrollo
+
+Forward+ no corre en este Mac (Intel Iris Pro / MoltenVK). El look se construyó
+para `gl_compatibility`, cuyo driver oscurece la escena con luces dinámicas
+intensas. Por eso el nivel es unshaded con tono por cara. Ver README para el
+detalle y cómo revertirlo en hardware sano.
+
+### Siguiente
+
+1. Pulir gunfeel: tiempos de recarga/ADS, patrón de recoil, feedback de impacto.
+2. MP0: dos procesos en localhost, movimiento sincronizado sin predicción.
+3. MP1: listen server + predicción local + interpolación de remotos.
+
+---
+
+## 9. Próximos 3 pasos concretos
+
+1. Instalar Godot 4.7, TrenchBroom, func_godot y Git. Crear el repo.
+2. Montar la sala de test (semana 1) y el controller a tick fijo.
+3. Conseguir 3 texturas CC0 y 1 sprite placeholder para validar el look.
+
+Cuando la sala de test se vea bien y el rifle se sienta bien, se vuelve a este documento y se
+planifica el multijugador con datos reales en la mano.

@@ -1,0 +1,318 @@
+extends CharacterBody3D
+## Controller del jugador: movimiento a tick fijo, cámara a refresco del monitor,
+## ADS, recoil, bob y viewmodel 2D (estética Doom).
+## El movimiento está aislado en _physics_process para poder reutilizarlo tal cual
+## cuando entre el netcode.
+
+signal died
+signal damaged(amount: float)
+signal health_changed(hp: float, max_hp: float)
+
+const ProcGen := preload("res://scripts/procgen.gd")
+const WeaponScript := preload("res://scripts/weapon.gd")
+
+# --- movimiento (CoD clásico con piernas ágiles)
+const WALK_SPEED := 6.5
+const SPRINT_SPEED := 9.2
+const ADS_SPEED := 3.2
+const ACCEL_GROUND := 55.0
+const ACCEL_AIR := 14.0
+const JUMP_VELOCITY := 5.2
+const GRAVITY := 18.0
+const MOUSE_SENS := 0.0022
+
+# --- salud
+const MAX_HEALTH := 100.0
+const REGEN_DELAY := 4.5
+const REGEN_RATE := 22.0
+
+var health := MAX_HEALTH
+var alive := true
+var invuln := 0.0
+
+var head: Node3D
+var camera: Camera3D
+var weapon
+var hud
+
+var ads := 0.0
+var recoil := Vector2.ZERO
+var view_kick := 0.0
+var shake := 0.0
+var bob_time := 0.0
+var last_damage_at := -100.0
+var respawn_pos := Vector3.ZERO
+var step_t := 0.0
+
+# viewmodel
+var vm_layer: CanvasLayer
+var gun: TextureRect
+var flash: TextureRect
+var muzzle_light: OmniLight3D
+var flash_t := 0.0
+var gun_base := Vector2.ZERO
+var gun_size := Vector2(576, 360)
+
+
+func _ready() -> void:
+	collision_layer = 2
+	collision_mask = 1 | 4
+	floor_snap_length = 0.4
+	floor_max_angle = deg_to_rad(46.0)
+	up_direction = Vector3.UP
+
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.35
+	shape.height = 1.75
+	var cs := CollisionShape3D.new()
+	cs.shape = shape
+	cs.position = Vector3(0, 0.875, 0)
+	add_child(cs)
+
+	head = Node3D.new()
+	head.position = Vector3(0, 1.62, 0)
+	add_child(head)
+
+	camera = Camera3D.new()
+	camera.current = true
+	camera.fov = 80.0
+	camera.near = 0.05
+	camera.far = 600.0
+	head.add_child(camera)
+
+	muzzle_light = OmniLight3D.new()
+	muzzle_light.position = Vector3(0.25, -0.18, -0.8)
+	muzzle_light.light_color = Color(1.0, 0.75, 0.35)
+	muzzle_light.light_energy = 0.0
+	muzzle_light.omni_range = 9.0
+	muzzle_light.shadow_enabled = false
+	camera.add_child(muzzle_light)
+
+	_build_viewmodel()
+
+	weapon = WeaponScript.new()
+	weapon.player = self
+	weapon.camera = camera
+	add_child(weapon)
+
+	respawn_pos = position
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _build_viewmodel() -> void:
+	vm_layer = CanvasLayer.new()
+	vm_layer.layer = 1
+	add_child(vm_layer)
+
+	var root := Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vm_layer.add_child(root)
+
+	gun = TextureRect.new()
+	gun.texture = ProcGen.gun_texture()
+	gun.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gun.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gun.stretch_mode = TextureRect.STRETCH_SCALE
+	gun.size = gun_size
+	gun.pivot_offset = Vector2(120, 220)
+	gun.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(gun)
+
+	flash = TextureRect.new()
+	flash.texture = ProcGen.muzzle_flash_texture()
+	flash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	flash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	flash.stretch_mode = TextureRect.STRETCH_SCALE
+	flash.size = Vector2(240, 240)
+	flash.pivot_offset = Vector2(120, 120)
+	flash.visible = false
+	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(flash)
+
+	get_viewport().size_changed.connect(_layout_viewmodel)
+	_layout_viewmodel()
+
+
+func _layout_viewmodel() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	gun_size = Vector2(576, 360)
+	gun.size = gun_size
+	gun_base = Vector2(vp.x - gun_size.x + 140.0, vp.y - gun_size.y + 60.0)
+
+
+# ---------------------------------------------------------------- input
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not alive:
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		return
+	if event is InputEventMouseMotion:
+		var sens: float = MOUSE_SENS * lerp(1.0, 0.55, ads)
+		rotate_y(-event.relative.x * sens)
+		head.rotate_x(-event.relative.y * sens)
+		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88.0), deg_to_rad(88.0))
+
+
+# ---------------------------------------------------------------- simulación
+
+func _physics_process(delta: float) -> void:
+	if not alive:
+		velocity = Vector3.ZERO
+		return
+
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var wish := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
+
+	var sprinting := Input.is_action_pressed("sprint") and ads < 0.15 and input_dir.y < -0.1
+	var target_speed := WALK_SPEED
+	if ads > 0.5:
+		target_speed = ADS_SPEED
+	elif sprinting:
+		target_speed = SPRINT_SPEED
+
+	var target := wish * target_speed
+	var accel := ACCEL_GROUND if is_on_floor() else ACCEL_AIR
+	velocity.x = move_toward(velocity.x, target.x, accel * delta)
+	velocity.z = move_toward(velocity.z, target.z, accel * delta)
+
+	if is_on_floor():
+		if velocity.y < 0.0:
+			velocity.y = -0.5
+		if Input.is_action_just_pressed("jump"):
+			velocity.y = JUMP_VELOCITY
+	else:
+		velocity.y -= GRAVITY * delta
+
+	move_and_slide()
+
+
+func _process(delta: float) -> void:
+	if invuln > 0.0:
+		invuln -= delta
+	if flash_t > 0.0:
+		flash_t -= delta
+		if flash_t <= 0.0:
+			flash.visible = false
+	muzzle_light.light_energy = move_toward(muzzle_light.light_energy, 0.0, delta * 55.0)
+
+	if not alive:
+		return
+
+	# ADS
+	var aim := Input.is_action_pressed("aim")
+	ads = move_toward(ads, 1.0 if aim else 0.0, delta * 6.5)
+	camera.fov = lerp(80.0, 55.0, ads)
+	head.position.y = lerp(1.62, 1.54, ads)
+
+	# regeneración
+	if health < MAX_HEALTH and (Time.get_ticks_msec() * 0.001 - last_damage_at) > REGEN_DELAY:
+		health = minf(MAX_HEALTH, health + REGEN_RATE * delta)
+		health_changed.emit(health, MAX_HEALTH)
+
+	# recoil + shake
+	recoil = recoil.lerp(Vector2.ZERO, minf(1.0, delta * 9.0))
+	camera.rotation.x = recoil.x
+	camera.rotation.y = recoil.y
+	shake = move_toward(shake, 0.0, delta * 4.0)
+	camera.position = Vector3(
+		sin(bob_time * 2.1) * shake * 0.03,
+		cos(bob_time * 2.7) * shake * 0.02,
+		0.0)
+
+	# bob del viewmodel
+	var horizontal := Vector2(velocity.x, velocity.z).length()
+	var bob_amp := 0.0
+	if is_on_floor() and horizontal > 0.5 and ads < 0.5:
+		bob_time += delta * (8.0 + horizontal * 0.7)
+		bob_amp = minf(horizontal / SPRINT_SPEED, 1.0) * 11.0
+
+	# pasos: un click por zancada, más rápido y fuerte al correr
+	if is_on_floor() and horizontal > 1.2:
+		step_t -= delta * horizontal
+		if step_t <= 0.0:
+			step_t = 5.4
+			Sfx.play("step", -20.0 + horizontal * 0.9,
+				randf_range(0.88, 1.12))
+	else:
+		step_t = maxf(step_t, 1.2)
+
+	view_kick = move_toward(view_kick, 0.0, delta * 7.0)
+
+	var vp := get_viewport().get_visible_rect().size
+	var ads_pos := Vector2(vp.x * 0.5 - gun_size.x * 0.5 + 150.0, vp.y - gun_size.y + 90.0)
+	var base := gun_base.lerp(ads_pos, ads)
+	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
+	gun.position = base + bob + Vector2(0.0, view_kick * 26.0)
+	gun.rotation = view_kick * 0.025 + sin(bob_time * 0.5) * 0.004
+	gun.scale = Vector2.ONE * lerp(1.0, 0.9, ads)
+	gun.position.y += 26.0 * ads
+
+	flash.position = gun.position + Vector2(gun_size.x * 0.035, gun_size.y * 0.30)
+	flash.rotation = randf_range(-0.15, 0.15)
+	flash.scale = Vector2.ONE * randf_range(0.85, 1.15)
+
+
+# ---------------------------------------------------------------- combate
+
+func add_recoil(pitch: float, yaw: float) -> void:
+	recoil.x += pitch
+	recoil.y += yaw
+	recoil.x = clampf(recoil.x, -0.45, 0.45)
+	recoil.y = clampf(recoil.y, -0.25, 0.25)
+
+
+func kick_viewmodel(amount: float) -> void:
+	view_kick = minf(1.6, view_kick + amount)
+
+
+func flash_muzzle() -> void:
+	flash.visible = true
+	flash_t = 0.045
+	muzzle_light.light_energy = 6.0
+
+
+func add_shake(amount: float) -> void:
+	shake = minf(1.5, shake + amount)
+
+
+func take_damage(amount: float, _hit_pos: Vector3 = Vector3.ZERO) -> void:
+	if not alive or invuln > 0.0:
+		return
+	health -= amount
+	last_damage_at = Time.get_ticks_msec() * 0.001
+	damaged.emit(amount)
+	Sfx.play("hurt", -8.0, randf_range(0.94, 1.06))
+	health_changed.emit(maxf(health, 0.0), MAX_HEALTH)
+	if health <= 0.0:
+		health = 0.0
+		_die()
+
+
+func _die() -> void:
+	alive = false
+	velocity = Vector3.ZERO
+	gun.visible = false
+	flash.visible = false
+	Sfx.play("hurt", -4.0, 0.72)
+	died.emit()
+
+
+func respawn() -> void:
+	global_position = respawn_pos
+	velocity = Vector3.ZERO
+	health = MAX_HEALTH
+	alive = true
+	invuln = 2.5
+	recoil = Vector2.ZERO
+	head.rotation.x = 0.0
+	rotation.y = 0.0
+	gun.visible = true
+	weapon.reset()
+	health_changed.emit(health, MAX_HEALTH)
+
+
+func set_spawn(p: Vector3) -> void:
+	respawn_pos = p
+	global_position = p
