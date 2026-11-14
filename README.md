@@ -119,6 +119,19 @@ impactos cuentan donde se vieron, no donde están 100–200 ms después.
 El HUD online muestra `ONLINE · N JUGADORES · HOST|NN ms`, refrescado 4 veces
 por segundo.
 
+**Flujo de partida.** La partida termina al llegar al límite de bajas (20 por
+defecto, `--limit=N`). El host manda `rpc_match_over` a todos, el HUD muestra
+`GANA JX` y una cuenta atrás de 8 s; durante ese tiempo el daño está bloqueado.
+Al acabar, el host reinicia el marcador y a todos (`rpc_restart`) y empieza otra
+partida sin recargar la escena.
+
+**Marcador con TAB.** Mantener TAB abre el marcador (bajas, muertes y ping de
+cada jugador, ordenado por bajas). Los datos los manda el host cada 0.5 s, así
+que un cliente no puede falsear su puntuación. Al terminar la partida el
+marcador se queda visible con las estadísticas finales. El ping que muestra es
+el que mide el host: en una máquina local puede salir más alto que el del HUD
+del cliente porque incluye el tiempo de respuesta del proceso que renderiza.
+
 ### Elección de host por mejor peor RTT
 
 Objetivo: que el host sea el peer que deja a **todos** con una conexión decente,
@@ -155,7 +168,8 @@ Se pasan después de `--`:
 
 | Flag | Efecto |
 |---|---|
-| `--shot=/ruta.png` | Captura el frame 75 y sale. Imprime `[img] max/avg/black%`. |
+| `--shot=/ruta.png` | Captura un frame y sale. Imprime `[img] max/avg/black%`. |
+| `--shot-frame=N` | Frame de la captura (por defecto 75); útil para ver estados tardíos. |
 | `--env=bare\|tonemap\|glow\|ssao\|fog\|full` | Aísla etapas del entorno. |
 | `--amb=0.5` | Fuerza la energía de la luz ambiental (calibración). |
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
@@ -170,6 +184,8 @@ Se pasan después de `--`:
 | `--spawn=N` | Fuerza el punto de spawn (0–6) para pruebas. |
 | `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
 | `--elect-port=N` | Puerto del host elegido (por defecto 7790). |
+| `--limit=N` | Bajas para cerrar la partida (por defecto 20). |
+| `--board` | Deja el marcador visible (QA visual de la tabla). |
 | `--force-host=other\|N` | Fuerza el ganador de la elección, para probar la migración. |
 
 Ejemplo de iteración visual:

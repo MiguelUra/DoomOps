@@ -23,6 +23,7 @@ var respawn_timer := 0.0
 
 var shot_path := ""
 var shot_frames := 0
+var shot_frame := 75          # frame de captura (--shot-frame=N)
 var shot_taken := false
 var demo_fire := false
 ## logs de red para depurar el netcode (--net-log)
@@ -102,6 +103,8 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
+		elif arg.begins_with("--shot-frame="):
+			shot_frame = maxi(1, arg.substr(13).to_int())
 	demo_fire = "--demo-fire" in OS.get_cmdline_user_args()
 	if "--ads" in OS.get_cmdline_user_args():
 		player.force_ads = true
@@ -112,6 +115,8 @@ func _ready() -> void:
 		player.net_log = true
 	if "--hit-test" in OS.get_cmdline_user_args():
 		hit_test = true
+	if "--board" in OS.get_cmdline_user_args():
+		hud.force_board = true
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -135,6 +140,8 @@ func _parse_net_args() -> void:
 			net_port = arg.substr(7).to_int()
 		elif arg.begins_with("--spawn="):
 			spawn_override = arg.substr(8).to_int()
+		elif arg.begins_with("--limit="):
+			match_limit = maxi(1, arg.substr(8).to_int())
 		elif arg == "--elect":
 			elect = true
 		elif arg.begins_with("--elect-port="):
@@ -294,11 +301,12 @@ func _process(delta: float) -> void:
 
 	if Net.online and Net.is_host:
 		_host_regen(delta)
+		_host_match_tick(delta)
 
 	# captura para iterar arte
 	if shot_path != "" and not shot_taken:
 		shot_frames += 1
-		if shot_frames >= 75:
+		if shot_frames >= shot_frame:
 			shot_taken = true
 			_save_shot()
 
@@ -322,6 +330,36 @@ func _process(delta: float) -> void:
 						other.global_position + Vector3(0.0, 1.0, 0.0))
 					hit_test_t = 1.0
 					break
+
+
+## Cuenta atrás del final y marcador periódico para todos los peers.
+func _host_match_tick(delta: float) -> void:
+	if match_over:
+		match_end_t -= delta
+		if match_end_t <= 0.0:
+			_restart_match()
+			return
+	# el marcador se sigue emitiendo durante el final: si no, las estadísticas
+	# se quedarían congeladas en el último envío previo a la baja decisiva.
+	board_t -= delta
+	if board_t > 0.0:
+		return
+	board_t = 0.5
+	var ids: Array = peers.keys()
+	ids.sort()
+	var next := {}
+	for id in ids:
+		next[int(id)] = {
+			"k": int(scores.get(int(id), 0)),
+			"d": int(deaths.get(int(id), 0)),
+			"ms": Net.peer_rtt_ms(int(id)),
+		}
+	rpc_board.rpc(next)
+
+
+@rpc("authority", "call_remote", "unreliable")
+func rpc_board(data: Dictionary) -> void:
+	board = data
 
 
 func _start_wave() -> void:
@@ -363,6 +401,8 @@ func _on_player_died() -> void:
 func register_kill(killer: int, victim: int) -> void:
 	if killer != 0:
 		scores[killer] = scores.get(killer, 0) + 1
+	if victim != 0:
+		deaths[victim] = deaths.get(victim, 0) + 1
 	if net_log:
 		print("[net] baja J%d -> J%d  (marcador %s)" % [killer, victim, str(scores)])
 	if hud != null:
@@ -370,13 +410,86 @@ func register_kill(killer: int, victim: int) -> void:
 		if killer == player.net_id:
 			hud.announce("BAJA")
 	_update_score()
+	# el límite de bajas cierra la partida; solo el host decide cuándo
+	if Net.is_host and not match_over and killer != 0 and int(scores.get(killer, 0)) >= match_limit:
+		_server_match_over(killer)
+
+
+# ---------------------------------------------------------------- flujo de partida
+#
+# El host cierra la partida al llegar al límite de bajas y, pasados unos
+# segundos, reinicia el marcador y a todos. Los clientes solo obedecen: así el
+# marcador no se puede tocar desde fuera.
+
+const RESTART_DELAY := 8.0
+
+var deaths := {}            # peer_id -> muertes
+var match_limit := 20
+var match_over := false
+var match_winner := 0
+var match_end_t := 0.0
+var board := {}             # id -> {k, d, ms}, lo rellena el host
+var board_t := 0.0
+
+
+func _server_match_over(winner: int) -> void:
+	if match_over:
+		return
+	match_over = true
+	rpc_match_over.rpc(winner, RESTART_DELAY)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_match_over(winner: int, delay: float) -> void:
+	match_over = true
+	match_winner = winner
+	match_end_t = delay
+	print("[match] fin: gana J%d" % winner)
+	if hud != null:
+		hud.announce("")
+
+
+func _restart_match() -> void:
+	if not Net.is_host:
+		return
+	hp_by_id.clear()
+	protect_until.clear()
+	dmg_at.clear()
+	hp_sent.clear()
+	for id in peers.keys():
+		hp_by_id[int(id)] = _max_hp()
+		protect_until[int(id)] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
+	rpc_restart.rpc()
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_restart() -> void:
+	scores.clear()
+	deaths.clear()
+	board.clear()
+	match_over = false
+	match_winner = 0
+	match_end_t = 0.0
+	board_t = 0.0
+	if not player.alive:
+		respawn_timer = 0.0
+	player.respawn()
+	if Net.online:
+		report_respawn(player.net_id)
+	_update_score()
+	if hud != null:
+		hud.announce("PARTIDA NUEVA")
+	print("[match] reinicio")
 
 
 func _update_score() -> void:
 	if hud == null:
 		return
 	var ids: Array = scores.keys()
-	ids.sort_custom(func(a, b): return scores[a] > scores[b])
+	ids.sort_custom(func(a, b):
+		if int(scores.get(a, 0)) != int(scores.get(b, 0)):
+			return int(scores.get(a, 0)) > int(scores.get(b, 0))
+		return int(deaths.get(a, 0)) < int(deaths.get(b, 0)))
 	var parts: Array[String] = []
 	for id in ids:
 		parts.append("J%d %d" % [id, scores[id]])
@@ -605,7 +718,7 @@ var hp_sent := {}                # peer_id -> última vida transmitida (aún)
 
 ## Punto de entrada único del daño entre jugadores.
 func report_hit(shooter: int, victim: int, amount: float, point: Vector3) -> void:
-	if not Net.online:
+	if not Net.online or match_over:
 		return
 	if Net.is_host:
 		_server_hit(shooter, victim, amount, point)
@@ -626,7 +739,7 @@ func rpc_report_hit(victim: int, amount: float, point: Vector3) -> void:
 
 
 func _server_hit(shooter: int, victim: int, amount: float, point: Vector3) -> void:
-	if shooter == victim:
+	if shooter == victim or match_over:
 		return
 	var sh = peers.get(shooter)
 	var vi = peers.get(victim)
@@ -886,6 +999,7 @@ func _setup_input() -> void:
 	_key("sprint", KEY_SHIFT)
 	_key("reload", KEY_R)
 	_key("pause", KEY_ESCAPE)
+	_key("scoreboard", KEY_TAB)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)
 

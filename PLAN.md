@@ -198,8 +198,13 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   rojo) con las dos manos visibles. ADS propia: vista a través de la óptica con
   cristal translúcido y punto rojo centrado; el sprite de cadera se funde con
   ella. Flag `--ads` para revisarla.
-- Herramienta de QA visual: `--shot=` guarda una captura y reporta
-  `max/avg/black%` para medir exposición sin mirar a ojo.
+- **Flujo de partida**: límite de bajas (`--limit=`), pantalla de final con
+  ganador y cuenta atrás de 8 s, reinicio automático sin recargar escena (marcador
+  y vida a cero), daño bloqueado mientras dura el final, y marcador con TAB
+  (bajas/muertes/ping) que emite el host cada 0.5 s. Probado con 2 peers: 4
+  partidas seguidas, ambos sincronizados y sin errores.
+- Herramienta de QA visual: `--shot=` guarda una captura en el frame `--shot-frame=N`
+  (75 por defecto) y reporta `max/avg/black%` para medir exposición sin mirar a ojo.
 
 ### Limitación conocida del hardware de desarrollo
 
@@ -210,9 +215,9 @@ detalle y cómo revertirlo en hardware sano.
 
 ### Siguiente
 
-1. MP1: predicción del jugador local + interpolación de remotos con buffer.
-2. Validación de disparos y vida en el host (dejar de confiar en el cliente).
-3. Lobby de Steam + elección de host por mejor peor-RTT.
+1. Segunda arma (SMG) y segunda zona de mapa, para probar variedad de ritmo.
+2. Equilibrio y meta tipo CoD: rachas, perks simples y respawns por equipo.
+3. Relay/NAT traversal y re-elección de host en mitad de partida (resto de MP3).
 
 ---
 

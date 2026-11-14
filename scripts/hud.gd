@@ -40,6 +40,16 @@ var announce_t := 0.0
 var hint_t := 11.0
 var online_count := 0
 var net_refresh_t := 0.0
+## Marcador de TAB: se rellena con los datos que manda el host.
+var board_root: Control
+var board_title: Label
+var board_rows: Array = []
+## Fuerza el marcador visible (QA visual con --board).
+var force_board := false
+var end_label: Label
+var end_sub: Label
+## Anchos de columna del marcador (nombre, bajas, muertes, ping).
+const COL_W: Array = [270, 100, 120, 110]
 
 
 func _ready() -> void:
@@ -129,8 +139,63 @@ func _ready() -> void:
 	killfeed_box.add_theme_constant_override("separation", 2)
 	root.add_child(killfeed_box)
 
+	_build_board(root)
+
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+
+
+## Marcador de TAB: fondo translúcido, cabecera y 8 filas fijas que se rellenan.
+func _build_board(root: Control) -> void:
+	board_root = Control.new()
+	board_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board_root.visible = false
+	root.add_child(board_root)
+
+	var bg := ColorRect.new()
+	bg.color = Color(0.03, 0.035, 0.04, 0.82)
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bg.name = "BG"
+	board_root.add_child(bg)
+
+	board_title = _label(board_root, 26, Color(0.95, 0.8, 0.45))
+	board_title.text = "MARCADOR"
+	board_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	board_title.name = "Title"
+
+	var head_row := HBoxContainer.new()
+	head_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	head_row.name = "Head"
+	board_root.add_child(head_row)
+	for j in 4:
+		var l := _label(head_row, 15, Color(0.6, 0.62, 0.66))
+		l.text = ["JUGADOR", "BAJAS", "MUERTES", "PING"][j]
+		l.custom_minimum_size = Vector2(COL_W[j], 22)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if j == 0 \
+			else HORIZONTAL_ALIGNMENT_RIGHT
+
+	for i in 8:
+		var row := HBoxContainer.new()
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation", 0)
+		board_root.add_child(row)
+		var cells: Array = []
+		for j in 4:
+			var l := _label(row, 20, Color(0.92, 0.93, 0.95))
+			l.custom_minimum_size = Vector2(COL_W[j], 26)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT if j == 0 \
+				else HORIZONTAL_ALIGNMENT_RIGHT
+			cells.append(l)
+		board_rows.append({ "row": row, "cells": cells })
+
+	# el final de partida sustituye al título del marcador: así no se pisan
+	end_label = _label(root, 38, Color(1.0, 0.5, 0.22))
+	end_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_label.visible = false
+
+	end_sub = _label(root, 19, Color(0.85, 0.85, 0.85))
+	end_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	end_sub.visible = false
 
 
 func bind(p, m) -> void:
@@ -221,6 +286,29 @@ func _layout() -> void:
 	hint_label.position = Vector2(w * 0.5 - 600, h - 40)
 	hint_label.size = Vector2(1200, 24)
 
+	var bw := 700.0
+	var bh := 404.0
+	board_root.position = Vector2(w * 0.5 - bw * 0.5, h * 0.5 - bh * 0.5)
+	board_root.size = Vector2(bw, bh)
+	var bg: ColorRect = board_root.get_node("BG")
+	bg.position = Vector2.ZERO
+	bg.size = Vector2(bw, bh)
+	board_title.position = Vector2(0, 18)
+	board_title.size = Vector2(bw, 34)
+	var head: HBoxContainer = board_root.get_node("Head")
+	head.position = Vector2(40, 80)
+	head.size = Vector2(bw - 80, 22)
+	for i in board_rows.size():
+		var row: HBoxContainer = board_rows[i].row
+		row.position = Vector2(40, 110 + i * 34)
+		row.size = Vector2(bw - 80, 30)
+
+	# van dentro de la franja del título del marcador (solo se ven al acabar)
+	end_label.position = board_root.position + Vector2(0, 2)
+	end_label.size = Vector2(bw, 44)
+	end_sub.position = board_root.position + Vector2(0, 46)
+	end_sub.size = Vector2(bw, 24)
+
 	net_label.position = Vector2(44, 2)
 	net_label.size = Vector2(420, 26)
 
@@ -260,10 +348,29 @@ func _process(delta: float) -> void:
 			net_refresh_t = 0.25
 			_refresh_net_label()
 
+	var show_board: bool = Net.online and (force_board
+		or Input.is_action_pressed("scoreboard")
+		or (main != null and main.match_over))
+	if show_board != board_root.visible:
+		board_root.visible = show_board
+	if show_board:
+		_refresh_board()
+
+	var over: bool = main != null and main.match_over
+	end_label.visible = over
+	end_sub.visible = over
+	# al acabar, el ganador ocupa la cabecera del marcador
+	board_title.visible = not over
+	if over:
+		end_label.text = "GANA J%d" % main.match_winner
+		end_sub.text = "reinicio en %d s" % ceili(maxf(main.match_end_t, 0.0))
+
 	hit_alpha = move_toward(hit_alpha, 0.0, delta * 5.0)
 	damage_alpha = move_toward(damage_alpha, 0.0, delta * 2.2)
 	damage_rect.color.a = damage_alpha
 
+	# el aviso grande se oculta con el marcador: si no, se pisa con el título
+	announce_label.visible = not show_board
 	if announce_t > 0.0:
 		announce_t -= delta
 		announce_label.modulate.a = clampf(announce_t * 1.5, 0.0, 1.0)
@@ -295,10 +402,47 @@ func _on_ammo_changed(_mag: int, _reserve: int) -> void:
 	pass
 
 
-func announce(text: String) -> void:
+func announce(text: String, duration := 2.4) -> void:
 	announce_label.text = text
-	announce_t = 2.4
+	announce_t = duration
 	announce_label.modulate.a = 1.0
+
+
+## Marcador de TAB / final de partida. Ordena por bajas y usa los datos del host.
+func _refresh_board() -> void:
+	var data: Dictionary = main.board if main != null else {}
+	var ids: Array = data.keys()
+	ids.sort_custom(func(a, b):
+		var ea: Dictionary = data[a]
+		var eb: Dictionary = data[b]
+		if int(ea.get("k", 0)) != int(eb.get("k", 0)):
+			return int(ea.get("k", 0)) > int(eb.get("k", 0))
+		if int(ea.get("d", 0)) != int(eb.get("d", 0)):
+			return int(ea.get("d", 0)) < int(eb.get("d", 0))
+		return int(a) < int(b))
+	for i in board_rows.size():
+		var row: HBoxContainer = board_rows[i].row
+		var cells: Array = board_rows[i].cells
+		if i >= ids.size():
+			row.visible = false
+			continue
+		row.visible = true
+		var id := int(ids[i])
+		var e: Dictionary = data[ids[i]]
+		var ms := int(e.get("ms", 0))
+		var ping := "—"
+		if id == 1 and Net.is_host:
+			ping = "HOST"
+		elif ms > 0:
+			ping = "%d ms" % ms
+		cells[0].text = "J%d" % id
+		cells[1].text = str(int(e.get("k", 0)))
+		cells[2].text = str(int(e.get("d", 0)))
+		cells[3].text = ping
+		var mine: bool = player != null and id == player.net_id
+		var col := Color(1.0, 0.85, 0.4) if mine else Color(0.92, 0.93, 0.95)
+		for c in cells:
+			c.add_theme_color_override("font_color", col)
 
 
 ## Modo online: oculta el marcador de oleadas y muestra el número de jugadores.
