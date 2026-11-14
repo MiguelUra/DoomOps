@@ -7,6 +7,10 @@ extends CharacterBody3D
 signal died
 signal damaged(amount: float)
 signal health_changed(hp: float, max_hp: float)
+## Reemitidos por el arma activa: el HUD se conecta al jugador, no a un arma.
+signal ammo_changed(mag: int, reserve: int)
+signal hit_confirmed(headshot: bool)
+signal weapon_changed(index: int)
 
 const ProcGen := preload("res://scripts/procgen.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
@@ -48,7 +52,12 @@ var net_got_state := false
 var head: Node3D
 var camera: Camera3D
 var weapon
+var weapons: Array = []
+var slot := 0
 var hud
+## Bloqueo breve al cambiar de arma (no se dispara mientras se levanta).
+var switch_t := 0.0
+const SWITCH_TIME := 0.32
 
 var ads := 0.0
 var force_ads := false
@@ -116,10 +125,21 @@ func _ready() -> void:
 
 	_build_viewmodel()
 
-	weapon = WeaponScript.new()
-	weapon.player = self
-	weapon.camera = camera
-	add_child(weapon)
+	for i in 2:
+		var w := WeaponScript.new()
+		w.player = self
+		w.camera = camera
+		w.data = WeaponScript.rifle_data() if i == 0 else WeaponScript.smg_data()
+		w.hit_confirmed.connect(func(headshot: bool): hit_confirmed.emit(headshot))
+		w.ammo_changed.connect(func(mag: int, res: int):
+			if w == weapon:
+				ammo_changed.emit(mag, res))
+		add_child(w)
+		w.set_process(false)
+		weapons.append(w)
+	weapon = weapons[0]
+	weapon.set_process(true)
+	_apply_weapon_textures()
 
 	respawn_pos = position
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -198,6 +218,28 @@ func _build_viewmodel() -> void:
 
 	get_viewport().size_changed.connect(_layout_viewmodel)
 	_layout_viewmodel()
+
+
+## Cambia las texturas del viewmodel según el arma activa. Las genera ProcGen y
+## las cachea allí, así alternar ranuras no reconstruye el arte.
+func _apply_weapon_textures() -> void:
+	var smg: bool = weapon != null and weapon.data.id == "smg"
+	gun.texture = ProcGen.smg_texture() if smg else ProcGen.gun_texture()
+	gun_ads.texture = ProcGen.smg_ads_texture() if smg else ProcGen.ads_texture()
+
+
+func equip(i: int) -> void:
+	if i < 0 or i >= weapons.size() or i == slot:
+		return
+	weapons[slot].set_process(false)
+	slot = i
+	weapon = weapons[i]
+	weapon.raise()
+	weapon.set_process(true)
+	switch_t = SWITCH_TIME
+	_apply_weapon_textures()
+	weapon_changed.emit(slot)
+	ammo_changed.emit(weapon.ammo, weapon.reserve)
 
 
 func _layout_viewmodel() -> void:
@@ -281,6 +323,19 @@ func _process(delta: float) -> void:
 	if not alive:
 		return
 
+	# cambio de arma
+	switch_t = maxf(0.0, switch_t - delta)
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var want := -1
+		if Input.is_action_just_pressed("slot_1"):
+			want = 0
+		elif Input.is_action_just_pressed("slot_2"):
+			want = 1
+		elif Input.is_action_just_pressed("last_weapon"):
+			want = 1 - slot
+		if want >= 0 and want != slot:
+			equip(want)
+
 	# ADS
 	var aim := Input.is_action_pressed("aim") or force_ads
 	ads = move_toward(ads, 1.0 if aim else 0.0, delta * 6.5)
@@ -324,7 +379,9 @@ func _process(delta: float) -> void:
 
 	var vp := get_viewport().get_visible_rect().size
 	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
-	gun.position = gun_base + Vector2(0.0, -54.0 * ads) \
+	# al cambiar de arma el viewmodel baja y sube en SWITCH_TIME
+	var raise := 150.0 * (switch_t / SWITCH_TIME)
+	gun.position = gun_base + Vector2(0.0, -54.0 * ads + raise) \
 		+ bob * (1.0 - ads * 0.8) + Vector2(0.0, view_kick * 26.0)
 	gun.rotation = view_kick * 0.025 + sin(bob_time * 0.5) * 0.004
 
@@ -511,7 +568,9 @@ func respawn() -> void:
 	head.rotation.x = 0.0
 	rotation.y = spawn_yaw
 	gun.visible = true
-	weapon.reset()
+	switch_t = 0.0
+	for w in weapons:
+		w.reset()
 	health_changed.emit(health, MAX_HEALTH)
 
 

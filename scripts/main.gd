@@ -32,6 +32,8 @@ var net_log := false
 var hit_test := false
 var hit_test_t := 0.0
 var demo_t := 0.0
+## Prueba automática de armas (--weapon-test).
+var wt_fails := 0
 
 # --- red
 var net_mode := ""
@@ -41,6 +43,9 @@ var peers := {}  # peer_id -> Player
 var scores := {}  # peer_id -> kills
 var spawn_override := -1
 var offline_spawn := Vector3(0, 0.2, 8)
+## QA visual offline: orientación inicial en grados (--yaw=180 mira al sur).
+var offline_yaw := 0.0
+var yaw_override := false
 
 # --- lobby / elección de host
 var elect := false
@@ -117,6 +122,11 @@ func _ready() -> void:
 		hit_test = true
 	if "--board" in OS.get_cmdline_user_args():
 		hud.force_board = true
+	if "--weapon-test" in OS.get_cmdline_user_args():
+		_weapon_self_test()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--slot="):
+			player.equip(maxi(0, arg.substr(7).to_int() - 1))
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -125,6 +135,87 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	wave_delay = 1.2
+
+
+## QA del cambio de armas (--weapon-test). Corre dentro del juego para tener los
+## autoloads y el HUD reales; imprime una línea por comprobación y sale.
+func _weapon_self_test() -> void:
+	var p = player
+	_wt(p.weapons.size() == 2, "dos ranuras (%d)" % p.weapons.size())
+	_wt(p.slot == 0, "empieza en la ranura 0")
+	_wt(p.weapon.data.id == "rifle", "empieza con el rifle")
+	_wt(p.weapon.ammo == 30, "rifle con 30 balas (%d)" % p.weapon.ammo)
+
+	# la munición de cada arma se conserva al cambiar de ranura
+	p.weapons[0].ammo = 27
+	var changed: Array = []
+	var ammo_events: Array = []
+	p.weapon_changed.connect(func(i: int): changed.append(i))
+	p.ammo_changed.connect(func(mag: int, _res: int): ammo_events.append(mag))
+
+	p.equip(1)
+	_wt(p.slot == 1 and p.weapon.data.id == "smg", "equipa la SMG")
+	_wt(p.weapon.ammo == 32, "SMG con 32 balas (%d)" % p.weapon.ammo)
+	_wt(is_equal_approx(p.switch_t, p.SWITCH_TIME), "bloqueo de cambio activo")
+	_wt(changed == [1], "emite weapon_changed (1)")
+	_wt(ammo_events.size() == 1 and ammo_events[0] == 32,
+		"emite ammo_changed de la SMG")
+
+	p.equip(0)
+	_wt(p.weapon.ammo == 27, "el rifle conserva 27 balas (%d)" % p.weapon.ammo)
+
+	# repetir la ranura activa no reinicia el bloqueo
+	p.switch_t = 0.0
+	p.equip(0)
+	_wt(p.switch_t == 0.0, "equipar la misma ranura no hace nada")
+
+	# ranuras fuera de rango se ignoran
+	p.equip(-1)
+	p.equip(5)
+	_wt(p.slot == 0, "ignora ranuras inválidas")
+
+	# raise() cancela recarga y cooldown al desenfundar
+	var w = p.weapon
+	w.reloading = true
+	w.reload_t = 1.0
+	w.cooldown = 0.5
+	w.raise()
+	_wt(not w.reloading and w.reload_t == 0.0, "raise cancela la recarga")
+	_wt(w.cooldown == 0.0, "raise limpia el cooldown")
+
+	# reset() rellena al cargador de su arma
+	w.ammo = 3
+	w.reset()
+	_wt(w.ammo == 30, "reset rellena el rifle (%d)" % w.ammo)
+	p.equip(1)
+	p.weapon.ammo = 4
+	p.weapon.reset()
+	_wt(p.weapon.ammo == 32, "reset rellena la SMG (%d)" % p.weapon.ammo)
+
+	# presets: SMG más rápida, menos daño y alcance, recarga antes
+	var rifle = p.weapons[0].data
+	var smg = p.weapons[1].data
+	_wt(smg.rpm > rifle.rpm, "SMG con más cadencia (%.0f > %.0f)" % [smg.rpm, rifle.rpm])
+	_wt(smg.damage < rifle.damage, "SMG con menos daño (%.0f < %.0f)" % [smg.damage, rifle.damage])
+	_wt(smg.range < rifle.range, "SMG de menor alcance (%.0f < %.0f)" % [smg.range, rifle.range])
+	_wt(smg.reload_time < rifle.reload_time, "SMG recarga antes")
+	_wt(smg.mag == 32 and rifle.mag == 30, "cargadores 30/32")
+	_wt(p.weapons[1].display_name() == "MP5", "nombre visible MP5")
+	# el host debe aceptar el ciclo real de la SMG y su daño máximo
+	_wt(HIT_COOLDOWN <= 60.0 / smg.rpm, "el host acepta la cadencia de la SMG")
+	_wt(smg.damage * smg.headshot_mult <= WeaponScript.DAMAGE * WeaponScript.HEADSHOT_MULT,
+		"el daño máximo de la SMG pasa la validación del host")
+
+	print("[weapon] fallos=%d" % wt_fails)
+	get_tree().quit(1 if wt_fails > 0 else 0)
+
+
+func _wt(cond: bool, what: String) -> void:
+	if cond:
+		print("[weapon] ok  ", what)
+	else:
+		wt_fails += 1
+		print("[weapon] FALLO  ", what)
 
 
 # ---------------------------------------------------------------- red
@@ -142,6 +233,13 @@ func _parse_net_args() -> void:
 			spawn_override = arg.substr(8).to_int()
 		elif arg.begins_with("--limit="):
 			match_limit = maxi(1, arg.substr(8).to_int())
+		elif arg.begins_with("--at="):
+			var p := arg.substr(5).split(",")
+			if p.size() >= 2:
+				offline_spawn = Vector3(p[0].to_float(), 0.2, p[1].to_float())
+		elif arg.begins_with("--yaw="):
+			offline_yaw = deg_to_rad(arg.substr(6).to_float())
+			yaw_override = true
 		elif arg == "--elect":
 			elect = true
 		elif arg.begins_with("--elect-port="):
@@ -166,6 +264,9 @@ func _spawn_local_player() -> void:
 		player.face_center()
 	else:
 		player.set_spawn(offline_spawn)
+		if yaw_override:
+			player.spawn_yaw = offline_yaw
+			player.rotation.y = offline_yaw
 	peers[player.net_id] = player
 	if Net.is_host:
 		hp_by_id[player.net_id] = player.MAX_HEALTH
@@ -317,7 +418,7 @@ func _process(delta: float) -> void:
 			demo_t = 0.11
 			player.weapon._fire()
 
-	# prueba del daño autoritativo: pide una baja por segundo al primer rival
+	# prueba del daño autoritativo: dispara al primer rival al ritmo real del arma
 	if hit_test and Net.online:
 		hit_test_t -= delta
 		if hit_test_t <= 0.0 and player.alive:
@@ -326,9 +427,9 @@ func _process(delta: float) -> void:
 					continue
 				var other = peers[id]
 				if other != null and other.alive:
-					report_hit(player.net_id, id, WeaponScript.DAMAGE,
+					report_hit(player.net_id, id, player.weapon.data.damage,
 						other.global_position + Vector3(0.0, 1.0, 0.0))
-					hit_test_t = 1.0
+					hit_test_t = 60.0 / player.weapon.data.rpm
 					break
 
 
@@ -1000,6 +1101,9 @@ func _setup_input() -> void:
 	_key("reload", KEY_R)
 	_key("pause", KEY_ESCAPE)
 	_key("scoreboard", KEY_TAB)
+	_key("slot_1", KEY_1)
+	_key("slot_2", KEY_2)
+	_key("last_weapon", KEY_Q)
 	_mouse("fire", MOUSE_BUTTON_LEFT)
 	_mouse("aim", MOUSE_BUTTON_RIGHT)
 

@@ -1,7 +1,7 @@
 extends Node3D
 ## Arma hitscan con recoil pattern, dispersión, ADS y feedback.
-## Todo data-driven a nivel de constantes: cuando haya varias armas, esto pasa a
-## un WeaponData (Resource) compartido entre campaña y multijugador.
+## Los números viven en `Data`: el jugador instancia una por arma y cambia de
+## ranura sin tocar el código de disparo.
 
 signal ammo_changed(mag: int, reserve: int)
 signal hit_confirmed(headshot: bool)
@@ -10,6 +10,8 @@ signal reload_finished
 
 const ProcGen := preload("res://scripts/procgen.gd")
 
+## Valores del rifle. Se mantienen como constantes porque el host valida el daño
+## máximo posible de un disparo y no debe importarle qué arma lleva el tirador.
 const DAMAGE := 26.0
 const HEADSHOT_MULT := 2.0
 const RPM := 620.0
@@ -19,10 +21,60 @@ const SPREAD_HIP := 0.020
 const SPREAD_ADS := 0.0022
 const RANGE := 250.0
 
+
+## Estadísticas de un arma. Todo lo que diferencia una SMG de un rifle está aquí.
+class Data:
+	var id := "rifle"
+	var display := "AR-15"
+	var damage := 26.0
+	var headshot_mult := 2.0
+	var rpm := 620.0
+	var mag := 30
+	var reload_time := 1.9
+	var spread_hip := 0.020
+	var spread_ads := 0.0022
+	var range := 250.0
+	var recoil_pitch := 0.0125
+	var recoil_yaw := 0.005
+	var view_kick := 0.55
+	var shake := 0.25
+	## Multiplicador del sonido: la SMG suena más seca y aguda.
+	var sound_pitch := 1.0
+
+
+static func rifle_data() -> Data:
+	var d := Data.new()
+	d.id = "rifle"
+	d.display = "AR-15"
+	return d
+
+
+## Más cadencia y control, menos daño y alcance: obliga a acercarse.
+static func smg_data() -> Data:
+	var d := Data.new()
+	d.id = "smg"
+	d.display = "MP5"
+	d.damage = 18.0
+	d.headshot_mult = 1.8
+	d.rpm = 900.0
+	d.mag = 32
+	d.reload_time = 1.55
+	d.spread_hip = 0.027
+	d.spread_ads = 0.0045
+	d.range = 120.0
+	d.recoil_pitch = 0.0078
+	d.recoil_yaw = 0.0062
+	d.view_kick = 0.34
+	d.shake = 0.15
+	d.sound_pitch = 1.14
+	return d
+
+
 var player
 var camera: Camera3D
+var data: Data = rifle_data()
 
-var ammo := MAG_SIZE
+var ammo := 30
 var reserve := -1  # -1 = infinita (prototipo)
 var cooldown := 0.0
 var reloading := false
@@ -31,7 +83,12 @@ var tracer_mesh: BoxMesh
 var tracer_mat: StandardMaterial3D
 
 
+func display_name() -> String:
+	return data.display
+
+
 func _ready() -> void:
+	ammo = data.mag
 	tracer_mesh = BoxMesh.new()
 	tracer_mesh.size = Vector3(0.018, 0.018, 1.0)
 
@@ -48,7 +105,7 @@ func _process(delta: float) -> void:
 		reload_t -= delta
 		if reload_t <= 0.0:
 			reloading = false
-			ammo = MAG_SIZE
+			ammo = data.mag
 			Sfx.play("reload_in", -9.0, randf_range(0.96, 1.05))
 			ammo_changed.emit(ammo, reserve)
 			reload_finished.emit()
@@ -58,8 +115,11 @@ func _process(delta: float) -> void:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
+	# durante el cambio de arma no se dispara ni se recarga
+	if player.switch_t > 0.0:
+		return
 
-	if Input.is_action_just_pressed("reload") and ammo < MAG_SIZE:
+	if Input.is_action_just_pressed("reload") and ammo < data.mag:
 		start_reload()
 		return
 
@@ -72,24 +132,31 @@ func _process(delta: float) -> void:
 
 
 func start_reload() -> void:
-	if reloading or ammo == MAG_SIZE:
+	if reloading or ammo == data.mag:
 		return
 	reloading = true
-	reload_t = RELOAD_TIME
+	reload_t = data.reload_time
 	Sfx.play("reload_out", -10.0, randf_range(0.96, 1.05))
 	reload_started.emit()
 
 
 func reset() -> void:
-	ammo = MAG_SIZE
+	ammo = data.mag
 	reloading = false
 	reload_t = 0.0
 	cooldown = 0.0
 	ammo_changed.emit(ammo, reserve)
 
 
+## Se llama al desenfundar: cancela recarga y dispara el bloqueo de `switch_t`.
+func raise() -> void:
+	reloading = false
+	reload_t = 0.0
+	cooldown = 0.0
+
+
 func get_spread() -> float:
-	var s: float = lerp(SPREAD_HIP, SPREAD_ADS, player.ads if player else 0.0)
+	var s: float = lerp(data.spread_hip, data.spread_ads, player.ads if player else 0.0)
 	var speed: float = Vector2(player.velocity.x, player.velocity.z).length() if player else 0.0
 	if speed > 1.5:
 		s *= 1.6
@@ -100,7 +167,7 @@ func get_spread() -> float:
 
 func _fire() -> void:
 	ammo -= 1
-	cooldown = 60.0 / RPM
+	cooldown = 60.0 / data.rpm
 	ammo_changed.emit(ammo, reserve)
 
 	var basis := camera.global_transform.basis
@@ -113,16 +180,16 @@ func _fire() -> void:
 	var origin := camera.global_position
 	var muzzle := origin + basis * Vector3(0.26, -0.16, -0.65)
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * RANGE, 1 | 2 | 4, [player.get_rid()])
+	var query := PhysicsRayQueryParameters3D.create(origin, origin + dir * data.range, 1 | 2 | 4, [player.get_rid()])
 	var hit := space.intersect_ray(query)
 
-	var end := origin + dir * 90.0
+	var end := origin + dir * minf(data.range, 90.0)
 	if not hit.is_empty():
 		end = hit.position
 		var collider = hit.collider
 		if collider != null and collider.has_method("take_damage"):
 			var headshot: bool = hit.position.y > collider.global_position.y + 1.25
-			var dmg := DAMAGE * (HEADSHOT_MULT if headshot else 1.0)
+			var dmg := data.damage * (data.headshot_mult if headshot else 1.0)
 			if collider.has_method("report_player_hit"):
 				# online: el daño lo decide el host, no la víctima ni el tirador
 				collider.report_player_hit(dmg, hit.position, headshot, player.net_id)
@@ -135,12 +202,15 @@ func _fire() -> void:
 
 	# Sonido del disparo: el propio es 2D (siempre igual de fuerte), y una cola
 	# 3D en la boca del arma para que se posicione en el mundo.
-	Sfx.play("shot", -7.0, randf_range(0.95, 1.05))
-	Sfx.play_at("shot_far", muzzle, -14.0, randf_range(0.9, 1.1))
+	var pitch := data.sound_pitch
+	Sfx.play("shot", -7.0, randf_range(0.95, 1.05) * pitch)
+	Sfx.play_at("shot_far", muzzle, -14.0, randf_range(0.9, 1.1) * pitch)
 
-	player.add_recoil(randf_range(0.010, 0.015), randf_range(-0.005, 0.005))
-	player.kick_viewmodel(0.55)
-	player.add_shake(0.25)
+	player.add_recoil(
+		randf_range(data.recoil_pitch * 0.8, data.recoil_pitch * 1.2),
+		randf_range(-data.recoil_yaw, data.recoil_yaw))
+	player.kick_viewmodel(data.view_kick)
+	player.add_shake(data.shake)
 	player.flash_muzzle()
 
 

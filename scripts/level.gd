@@ -10,6 +10,12 @@ const HALL := Vector3(30, 7, 24)      # x, alto, z
 const HALL_CENTER := Vector3(0, 0, 0)
 const CORRIDOR_LEN := 14.0
 const ROOM_B := Vector3(20, 7, 20)
+## Ala CQB al norte del hall: pasillo corto y sala con coberturas juntas.
+const ANNEX := Vector3(16, 7, 14)
+const ANNEX_Z := -27.0
+## Ancho del hueco de paso (y del pasillo): 3 m, como la puerta del pasillo este.
+const ANNEX_DOOR := 3.0
+const ANNEX_DOOR_H := 3.5
 
 
 static func build(root: Node3D) -> Dictionary:
@@ -21,6 +27,7 @@ static func build(root: Node3D) -> Dictionary:
 	_build_hall(root, wall, floor_m, metal, crate)
 	_build_corridor(root, wall, floor_m, metal)
 	_build_room_b(root, wall, floor_m, metal, crate)
+	_build_annex(root, wall, floor_m, metal, crate)
 	_build_pools(root)
 	_build_lights(root)
 
@@ -34,6 +41,9 @@ static func build(root: Node3D) -> Dictionary:
 			Vector3(0.0, 0.2, 10.0),
 			Vector3(-6.5, 0.2, -4.0),
 			Vector3(6.5, 0.2, -3.5),
+			Vector3(-5.0, 0.2, -24.0),
+			Vector3(1.5, 0.2, -28.0),
+			Vector3(-2.5, 0.2, -28.5),
 		],
 	}
 
@@ -50,8 +60,15 @@ static func _build_hall(root: Node3D, wall: Material, floor_m: Material, metal: 
 
 	# muro oeste
 	_box(root, Vector3(-hw - 0.25, hh * 0.5, 0), Vector3(0.5, hh, HALL.z), wall)
-	# muro norte y sur
-	_box(root, Vector3(0, hh * 0.5, -hd - 0.25), Vector3(HALL.x, hh, 0.5), wall)
+	# muro norte con puerta al ala CQB (hueco 3x3.5 en x=0)
+	var side_w := (HALL.x - ANNEX_DOOR) * 0.5
+	_box(root, Vector3(-(ANNEX_DOOR * 0.5 + side_w * 0.5), hh * 0.5, -hd - 0.25),
+		Vector3(side_w, hh, 0.5), wall)
+	_box(root, Vector3(ANNEX_DOOR * 0.5 + side_w * 0.5, hh * 0.5, -hd - 0.25),
+		Vector3(side_w, hh, 0.5), wall)
+	_box(root, Vector3(0.0, ANNEX_DOOR_H + (hh - ANNEX_DOOR_H) * 0.5, -hd - 0.25),
+		Vector3(ANNEX_DOOR, hh - ANNEX_DOOR_H, 0.5), wall)
+	# muro sur
 	_box(root, Vector3(0, hh * 0.5, hd + 0.25), Vector3(HALL.x, hh, 0.5), wall)
 
 	# muro este con puerta al pasillo (hueco 4x3.5 en z=0)
@@ -147,6 +164,81 @@ static func _build_room_b(root: Node3D, wall: Material, floor_m: Material, metal
 		ProcGen.emissive_material(Color(0.55, 0.7, 1.0), 1.6), false)
 
 
+# ---------------------------------------------------------------- ala CQB
+
+## Zona cerrada al norte del hall, pensada para la SMG: distancias cortas,
+## coberturas a media altura y una pasarela que rompe la línea de tiro larga.
+## Se entra por una puerta de 3 m en el muro norte del hall.
+static func _build_annex(root: Node3D, wall: Material, floor_m: Material, metal: Material, crate: Material) -> void:
+	var hw := ANNEX.x * 0.5
+	var hd := ANNEX.z * 0.5
+	var hh := ANNEX.y
+	var cz := ANNEX_Z
+	var front := cz + hd                      # cara sur de la sala (-20)
+	var back := cz - hd                       # cara norte (-34)
+	var hall_wall := -HALL.z * 0.5 - 0.5      # cara exterior del muro norte (-12.5)
+	var link_len := hall_wall - front
+	var lz := (hall_wall + front) * 0.5
+
+	# --- pasillo de enlace (3.5 de ancho interior, 3.5 de alto)
+	var lhw := ANNEX_DOOR * 0.5 + 0.25
+	_box(root, Vector3(0, -0.25, lz), Vector3(ANNEX_DOOR + 1.0, 0.5, link_len), floor_m)
+	_box(root, Vector3(0, ANNEX_DOOR_H + 0.25, lz), Vector3(ANNEX_DOOR + 1.0, 0.5, link_len), metal)
+	_box(root, Vector3(-lhw, ANNEX_DOOR_H * 0.5, lz), Vector3(0.5, ANNEX_DOOR_H, link_len), wall)
+	_box(root, Vector3(lhw, ANNEX_DOOR_H * 0.5, lz), Vector3(0.5, ANNEX_DOOR_H, link_len), wall)
+	_box(root, Vector3(0, ANNEX_DOOR_H - 0.06, lz), Vector3(1.4, 0.08, 1.6),
+		ProcGen.emissive_material(Color(1.0, 0.42, 0.14), 1.4), false)
+
+	# --- suelo, techo y muros de la sala
+	_box(root, Vector3(0, -0.25, cz), Vector3(ANNEX.x, 0.5, ANNEX.z), floor_m)
+	_box(root, Vector3(0, hh + 0.25, cz), Vector3(ANNEX.x, 0.5, ANNEX.z), metal)
+	_box(root, Vector3(-hw - 0.25, hh * 0.5, cz), Vector3(0.5, hh, ANNEX.z), wall)
+	_box(root, Vector3(hw + 0.25, hh * 0.5, cz), Vector3(0.5, hh, ANNEX.z), wall)
+	_box(root, Vector3(0, hh * 0.5, back - 0.25), Vector3(ANNEX.x, hh, 0.5), wall)
+
+	# muro sur con la puerta de entrada
+	var sw := (ANNEX.x - ANNEX_DOOR) * 0.5
+	_box(root, Vector3(-(ANNEX_DOOR * 0.5 + sw * 0.5), hh * 0.5, front + 0.25),
+		Vector3(sw, hh, 0.5), wall)
+	_box(root, Vector3(ANNEX_DOOR * 0.5 + sw * 0.5, hh * 0.5, front + 0.25),
+		Vector3(sw, hh, 0.5), wall)
+	_box(root, Vector3(0, ANNEX_DOOR_H + (hh - ANNEX_DOOR_H) * 0.5, front + 0.25),
+		Vector3(ANNEX_DOOR, hh - ANNEX_DOOR_H, 0.5), wall)
+
+	# --- pilares con tira emisiva (cortan la diagonal de la sala)
+	for sx in [-4.8, 4.8]:
+		_box(root, Vector3(sx, hh * 0.5, cz + 3.0), Vector3(0.9, hh, 0.9), wall)
+		_box(root, Vector3(sx, 3.4, cz + 3.0 + 0.48), Vector3(0.1, 3.6, 0.06),
+			ProcGen.emissive_material(Color(1.0, 0.45, 0.14), 1.2), false)
+
+	# --- pasarela al fondo, con barandilla y escalera
+	_box(root, Vector3(0, 2.0, back + 1.3), Vector3(ANNEX.x - 1.0, 0.4, 2.6), metal)
+	for sx in [-5.5, 5.5]:
+		_box(root, Vector3(sx, 1.0, back + 1.3), Vector3(0.5, 2.0, 0.5), metal)
+	for i in range(5):
+		_box(root, Vector3(-6.0 + float(i) * 3.0, 2.7, back + 2.55),
+			Vector3(0.12, 1.0, 0.12), metal, false)
+	_box(root, Vector3(0, 3.15, back + 2.55), Vector3(12.0, 0.1, 0.12), metal, false)
+	for i in range(5):
+		var sh := 0.4 * float(i + 1)
+		_box(root, Vector3(4.2, sh * 0.5, -28.8 - float(i) * 0.55),
+			Vector3(2.2, sh, 0.55), metal)
+
+	# --- coberturas: cajas altas en las esquinas y barreras bajas al centro
+	_box(root, Vector3(-6.5, 1.0, cz), Vector3(2.0, 2.0, 2.0), crate)
+	_box(root, Vector3(6.5, 1.0, cz + 2.5), Vector3(2.0, 2.0, 2.0), crate)
+	_box(root, Vector3(0, 0.55, cz + 3.8), Vector3(4.0, 1.1, 0.7), crate)
+	_box(root, Vector3(-6.0, 0.7, cz + 5.5), Vector3(1.4, 1.4, 1.4), crate)
+	_box(root, Vector3(6.0, 0.7, cz + 5.2), Vector3(1.4, 1.4, 1.4), crate)
+	_box(root, Vector3(-3.0, 0.6, cz - 2.8), Vector3(2.0, 1.2, 1.0), crate)
+
+	# --- panel de techo
+	_box(root, Vector3(0, hh - 0.06, cz + 2.0), Vector3(2.4, 0.08, 1.0),
+		ProcGen.emissive_material(Color(1.0, 0.86, 0.62), 1.1), false)
+	_box(root, Vector3(0, hh - 0.06, cz - 4.0), Vector3(1.2, 0.08, 3.0),
+		ProcGen.emissive_material(Color(0.6, 0.75, 1.0), 1.2), false)
+
+
 # ---------------------------------------------------------------- luces falsas
 
 static func _build_pools(root: Node3D) -> void:
@@ -170,6 +262,12 @@ static func _build_pools(root: Node3D) -> void:
 	_light_pool(root, Vector3(bx - 5, 0, -4), 7.5, cool, 0.40)
 	_light_pool(root, Vector3(bx + 5, 0, 4), 6.50, red, 0.35)
 	_light_pool(root, Vector3(bx, 0, 0), 4.5, red, 0.45)
+
+	# Ala CQB: dos focos cálidos cortos, frío en la pasarela y el enlace
+	_light_pool(root, Vector3(-4.5, 0, -23.5), 5.5, warm, 0.34)
+	_light_pool(root, Vector3(4.5, 0, -28.0), 5.0, warm, 0.30)
+	_light_pool(root, Vector3(0, 0, -32.5), 5.5, cool, 0.26)
+	_light_pool(root, Vector3(0, 0, -16.2), 3.2, warm, 0.30)
 
 
 # ---------------------------------------------------------------- luces reales
@@ -220,6 +318,12 @@ static func _build_lights(root: Node3D) -> void:
 	_omni(root, Vector3(bx - 5.0, 5.4, -4.0), Color(0.44, 0.62, 1.0), 2.8, 13.0, true)
 	_omni(root, Vector3(bx + 5.0, 5.2, 4.0), Color(1.0, 0.28, 0.14), 2.4, 11.0, false)
 	_omni(root, Vector3(bx, 3.2, 0.0), Color(1.0, 0.32, 0.16), 2.0, 8.0, false)
+
+	# Ala CQB: cálidas bajas en la sala y fría sobre la pasarela.
+	_omni(root, Vector3(-4.5, 5.6, -23.5), Color(1.0, 0.62, 0.30), 2.4, 12.0, true)
+	_omni(root, Vector3(4.5, 5.6, -28.0), Color(1.0, 0.66, 0.36), 2.2, 11.0, false)
+	_omni(root, Vector3(0.0, 4.0, -32.0), Color(0.46, 0.64, 1.0), 1.8, 10.0, false)
+	_omni(root, Vector3(0.0, 2.6, -16.2), Color(1.0, 0.50, 0.18), 1.4, 6.0, false)
 
 
 # ---------------------------------------------------------------- helpers

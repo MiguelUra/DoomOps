@@ -4,9 +4,10 @@ Prototipo de FPS con el *gunfeel* de CoD clásico (MW2/MW3, BO1/BO2) y una esté
 híbrida 2.5D: geometría facetada y texels grandes como Doom/Quake, pero con
 iluminación, post-proceso y sprites en alta resolución — sin pixelar la pantalla.
 
-Estado: **vertical slice jugable** (1 nivel de prueba, 1 rifle con mira de punto
-rojo, soldados enemigos, loop de oleadas) + **MP0**: listen server ENet con
-sincronización de transform y killfeed. Sin predicción ni lag-comp todavía.
+Estado: **vertical slice jugable** (nivel de prueba de 4 zonas, rifle + SMG,
+soldados enemigos, loop de oleadas) + **multijugador P2P**: listen server ENet,
+sincronización a 20 Hz, combate y flujo de partida autoritativos en el host,
+lag compensation y elección de host por mejor peor RTT.
 
 ---
 
@@ -40,22 +41,40 @@ pulsar **F5**.
 | Disparar | Clic izquierdo |
 | Apuntar (ADS) | Clic derecho |
 | Recargar | `R` |
+| Cambiar de arma | `1` / `2`, o `Q` para la anterior |
 | Liberar el ratón | `Esc` (clic para recapturarlo) |
 
-El rifle es hitscan, con dispersión que se abre al moverse o saltar y se cierra
-al apuntar. El retroceso es un patrón ascendente con deriva lateral aleatoria;
-el HUD marca impactos y cabeza.
+Hay dos armas y cada una guarda su munición al cambiar de ranura. El rifle
+(`AR-15`) pega más y llega lejos; la `MP5` dispara a 900 RPM, pega menos y está
+pensada para distancias cortas. Ambas son hitscan, con dispersión que se abre al
+moverse o saltar y se cierra al apuntar. El retroceso es un patrón ascendente con
+deriva lateral aleatoria; el HUD marca impactos y cabeza. Al desenfundar hay un
+bloqueo de 0.32 s en el que no se dispara.
 
 ---
 
-## Estructura
+## Mapa
+
+Cuatro zonas pensadas como banco de pruebas de ritmos distintos:
+
+1. **Hall** (30×24 m): plataforma con escalera, pilares y cajas. Líneas largas.
+2. **Pasillo** (14 m, 3.5 m de alto): embudo con luces de emergencia.
+3. **Sala B** (20×20 m): estructura central y esquinas; la zona más abierta.
+4. **Ala CQB** (16×14 m, al norte del hall): pasillo de entrada, coberturas
+   juntas, pilares y una pasarela con escalera. Es la zona donde la SMG manda.
+
+La cuarta zona se entra por una puerta de 3×3.5 m abierta en el muro norte del
+hall. Todo el nivel se sigue generando por código; cuando entre el pipeline de
+TrenchBroom esta geometría se sustituirá sin tocar el resto del juego.
+
+---
 
 ```
 scenes/main.tscn        escena raíz
-scripts/main.gd         bootstrap, entorno, oleadas, captura de pantalla
-scripts/level.gd         nivel de prueba de 3 zonas (generado por código)
+scripts/main.gd         bootstrap, entorno, oleadas, red y captura de pantalla
+scripts/level.gd         nivel de prueba de 4 zonas (generado por código)
 scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel 2D, modo remoto
-scripts/weapon.gd        rifle hitscan, dispersión, recarga, trazadoras, decals
+scripts/weapon.gd        armas hitscan data-driven, dispersión, recarga, trazadoras
 scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos
 scripts/net.gd           listen server ENet, sondeo P2P y elección de host
@@ -177,11 +196,15 @@ Se pasan después de `--`:
 | `--ads` | Fuerza la mira (ADS) para revisar la vista por la óptica. |
 | `--move` | El jugador camina en círculos solo: sirve para probar el netcode. |
 | `--net-log` | Imprime cada segundo la posición interpolada de los remotos. |
-| `--hit-test` | Pide una baja por segundo al primer rival (prueba del daño autoritativo). |
+| `--hit-test` | Dispara al primer rival al ritmo y daño del arma activa (prueba del daño autoritativo). |
 | `--host` | Arranca un listen server. |
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |
-| `--spawn=N` | Fuerza el punto de spawn (0–6) para pruebas. |
+| `--spawn=N` | Fuerza el punto de spawn (0–9) para pruebas. |
+| `--slot=N` | Empieza con el arma de la ranura N (1 = rifle, 2 = SMG). |
+| `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
+| `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
+| `--weapon-test` | Prueba automática de armas (ranuras, munición, recarga) y sale. |
 | `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
 | `--elect-port=N` | Puerto del host elegido (por defecto 7790). |
 | `--limit=N` | Bajas para cerrar la partida (por defecto 20). |

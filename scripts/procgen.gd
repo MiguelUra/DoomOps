@@ -412,7 +412,12 @@ static func _soldier_image(hostile: bool) -> Image:
 ## Vista de puntería: se mira a través de la óptica de punto rojo. El cristal
 ## va translúcido para no tapar al objetivo y el punto rojo queda en el centro
 ## de la pantalla, sustituyendo al crosshair.
+static var _ads_tex: ImageTexture
+static var _smg_ads_tex: ImageTexture
+
 static func ads_texture() -> ImageTexture:
+	if _ads_tex != null:
+		return _ads_tex
 	var img := Image.create_empty(480, 360, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
@@ -497,7 +502,108 @@ static func ads_texture() -> ImageTexture:
 	_ellipse(img, cx, cy, 4, 4, Color(1.0, 0.14, 0.07, 0.5))
 	_ellipse(img, cx, cy, 2, 2, Color(1.0, 0.42, 0.26, 1.0))
 
-	return ImageTexture.create_from_image(img)
+	_ads_tex = ImageTexture.create_from_image(img)
+	return _ads_tex
+
+
+## Vista de puntería de la SMG: punto rojo compacto, con más cristal visible que
+## la óptica del rifle. El centro sigue en (240, 116) para que coincida con el
+## crosshair.
+static func smg_ads_texture() -> ImageTexture:
+	if _smg_ads_tex != null:
+		return _smg_ads_tex
+	var img := Image.create_empty(480, 360, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+
+	var metal := Color(0.17, 0.18, 0.20, 1.0)
+	var metal_hi := Color(0.35, 0.36, 0.39, 1.0)
+	var metal_lo := Color(0.075, 0.08, 0.09, 1.0)
+	var sleeve := Color(0.255, 0.275, 0.235, 1.0)
+	var sleeve_hi := Color(0.325, 0.345, 0.30, 1.0)
+	var sleeve_lo := Color(0.145, 0.165, 0.13, 1.0)
+	var glove := Color(0.28, 0.24, 0.19, 1.0)
+	var glove_hi := Color(0.40, 0.35, 0.28, 1.0)
+	var glove_lo := Color(0.16, 0.14, 0.11, 1.0)
+	var cx := 240
+	var cy := 116
+
+	# --- culata plegable y cuerpo, detrás de la óptica
+	_line(img, 330, 292, 472, 344, 46, metal_lo)
+	_line(img, 338, 290, 468, 338, 26, Color(0.10, 0.11, 0.12, 1.0))
+	_rect(img, 308, 246, 24, 62, metal_lo)
+
+	# --- mangas
+	_line(img, 34, 360, 172, 314, 62, sleeve)
+	_line(img, 48, 358, 168, 316, 40, sleeve_lo)
+	_line(img, 62, 340, 166, 312, 11, sleeve_hi)
+	_line(img, 452, 360, 344, 316, 58, sleeve)
+	_line(img, 444, 356, 342, 316, 36, sleeve_lo)
+	_line(img, 424, 338, 342, 312, 11, sleeve_hi)
+
+	# --- receptor compacto bajo la óptica
+	_rect(img, 168, 236, 142, 66, metal)
+	_rect(img, 172, 238, 134, 3, metal_hi)
+	_rect(img, 168, 286, 142, 16, Color(0.11, 0.12, 0.13, 1.0))
+	_rect(img, 258, 250, 38, 12, metal_lo)          # ventana de expulsión
+	_rect(img, 260, 252, 34, 3, metal_hi)
+	_rect(img, 286, 240, 22, 9, metal_lo)           # manivela
+
+	# --- mano de apoyo (izquierda) y del gatillo (derecha)
+	_ellipse(img, 190, 308, 32, 26, glove)
+	_ellipse(img, 190, 302, 24, 12, glove_hi)
+	for i in range(4):
+		var lx: int = 170 + i * 12
+		_rect(img, lx, 276, 9, 28, glove)
+		_rect(img, lx, 276, 9, 3, glove_hi)
+		_ellipse(img, lx + 4, 276, 4, 4, glove)
+		_ellipse(img, lx + 4, 276, 3, 3, glove_hi)
+		_rect(img, lx, 300, 9, 3, glove_lo)
+	_line(img, 150, 332, 176, 318, 14, sleeve_lo)
+
+	_ellipse(img, 316, 304, 32, 26, glove)
+	_ellipse(img, 316, 298, 24, 12, glove_hi)
+	for i in range(4):
+		var rx: int = 298 + i * 12
+		_rect(img, rx, 272, 9, 28, glove)
+		_rect(img, rx, 272, 9, 3, glove_hi)
+		_ellipse(img, rx + 4, 272, 4, 4, glove)
+		_ellipse(img, rx + 4, 272, 3, 3, glove_hi)
+		_rect(img, rx, 296, 9, 3, glove_lo)
+	_line(img, 338, 328, 314, 312, 14, sleeve_lo)
+
+	# --- montura de la óptica: cuello + base atornillada al receptor
+	_rect(img, 218, 176, 44, 62, metal_lo)
+	_rect(img, 222, 178, 36, 4, metal_hi)
+	_rect(img, 202, 212, 76, 28, metal)
+	_rect(img, 202, 212, 76, 3, metal_hi)
+	_rect(img, 202, 236, 76, 4, metal_lo)
+	_rect(img, 230, 230, 20, 9, metal_lo)
+	_rect(img, 232, 231, 16, 2, metal_hi)
+
+	# --- anillo compacto: más cristal, menos tubo
+	_ellipse(img, cx, cy, 72, 72, metal_lo)
+	_ellipse(img, cx, cy, 68, 68, metal)
+	_ellipse(img, cx, cy, 64, 64, metal_hi)
+	_ellipse(img, cx, cy, 60, 60, metal_lo)
+	_ellipse(img, cx, cy, 55, 55, Color(0.045, 0.05, 0.06, 1.0))
+	for sx in [-44, 44]:
+		for sy in [-44, 44]:
+			_ellipse(img, cx + sx, cy + sy, 3, 3, metal_hi)
+	_rect(img, cx + 52, cy - 9, 11, 20, metal_lo)    # torreta
+	_rect(img, cx + 52, cy - 9, 11, 3, metal_hi)
+
+	# --- cristal y reflejo
+	_ellipse(img, cx, cy, 52, 52, Color(0.20, 0.48, 0.62, 0.11))
+	_ellipse(img, cx, cy, 42, 42, Color(0.16, 0.40, 0.54, 0.045))
+	_line(img, cx - 30, cy - 20, cx - 8, cy - 32, 4, Color(1.0, 1.0, 1.0, 0.08))
+
+	# --- punto rojo con halo
+	_ellipse(img, cx, cy, 6, 6, Color(1.0, 0.16, 0.08, 0.14))
+	_ellipse(img, cx, cy, 3, 3, Color(1.0, 0.14, 0.07, 0.5))
+	_ellipse(img, cx, cy, 2, 2, Color(1.0, 0.42, 0.26, 1.0))
+
+	_smg_ads_tex = ImageTexture.create_from_image(img)
+	return _smg_ads_tex
 
 
 ## Arma en primera persona: carabina tipo AR con culata telescópica, óptica de
@@ -505,7 +611,12 @@ static func ads_texture() -> ImageTexture:
 ## Se dibuja en un espacio propio: t = avance sobre el eje del cañón,
 ## off = desvío perpendicular (positivo hacia abajo). Así las piezas salen
 ## alineadas sobre la misma diagonal sin pelear con rectángulos sueltos.
+static var _gun_tex: ImageTexture
+static var _smg_tex: ImageTexture
+
 static func gun_texture() -> ImageTexture:
+	if _gun_tex != null:
+		return _gun_tex
 	var img := Image.create_empty(384, 240, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
 
@@ -650,7 +761,149 @@ static func gun_texture() -> ImageTexture:
 	_gun_poly(img, org, d, n, 58, 148, -11, -10, Color(0.36, 0.37, 0.36, 1.0))
 	_gun_poly(img, org, d, n, 20, 150, -3, -2, Color(0.52, 0.53, 0.56, 1.0))
 
-	return ImageTexture.create_from_image(img)
+	_gun_tex = ImageTexture.create_from_image(img)
+	return _gun_tex
+
+
+## SMG compacta en primera persona: cañón corto, culata plegable, cargador recto
+## y punto rojo pequeño. Misma diagonal que el rifle para que el viewmodel se
+## pueda intercambiar sin recolocar nada.
+static func smg_texture() -> ImageTexture:
+	if _smg_tex != null:
+		return _smg_tex
+	var img := Image.create_empty(384, 240, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+
+	var metal := Color(0.17, 0.18, 0.20, 1.0)
+	var metal_hi := Color(0.35, 0.36, 0.39, 1.0)
+	var metal_lo := Color(0.075, 0.08, 0.09, 1.0)
+	var poly := Color(0.155, 0.165, 0.155, 1.0)
+	var poly_hi := Color(0.245, 0.255, 0.245, 1.0)
+	var poly_lo := Color(0.075, 0.08, 0.075, 1.0)
+	var glove := Color(0.28, 0.24, 0.19, 1.0)
+	var glove_hi := Color(0.40, 0.35, 0.28, 1.0)
+	var glove_lo := Color(0.16, 0.14, 0.11, 1.0)
+	var sleeve := Color(0.255, 0.275, 0.235, 1.0)
+	var sleeve_hi := Color(0.335, 0.355, 0.305, 1.0)
+	var sleeve_lo := Color(0.145, 0.165, 0.13, 1.0)
+	var lens := Color(0.10, 0.28, 0.36, 1.0)
+	var dot := Color(1.0, 0.16, 0.10, 1.0)
+
+	var org := Vector2(14.0, 104.0)
+	var d := Vector2(1.0, 0.205).normalized()
+	var n := Vector2(-d.y, d.x)
+
+	# ---------------- mangas
+	_line(img, 8, 252, 96, 164, 54, sleeve)
+	_line(img, 14, 256, 94, 168, 38, sleeve_lo)
+	_line(img, 44, 242, 96, 166, 10, sleeve_hi)
+	_line(img, 410, 254, 268, 204, 50, sleeve)
+	_line(img, 402, 250, 266, 202, 34, sleeve_lo)
+	_line(img, 380, 238, 268, 198, 9, sleeve_hi)
+
+	# ---------------- culata plegable (tubo fino + hombrera)
+	_gun_poly(img, org, d, n, 236, 322, -5, 5, metal_lo)
+	_gun_poly(img, org, d, n, 238, 320, -5, -4, metal)
+	_gun_poly(img, org, d, n, 316, 334, -10, 22, poly_lo)
+	_gun_poly(img, org, d, n, 320, 330, -8, 20, poly)
+	_gun_poly(img, org, d, n, 322, 328, -6, 18, poly_hi)
+
+	# ---------------- cañón corto y boca
+	_gun_poly(img, org, d, n, 24, 118, -4, 5, metal_lo)
+	_gun_poly(img, org, d, n, 10, 26, -7, 7, metal)           # freno de boca
+	_gun_poly(img, org, d, n, 12, 17, -7, 7, metal_lo)
+	_gun_poly(img, org, d, n, 19, 24, -7, 7, metal_lo)
+	_gun_poly(img, org, d, n, 24, 118, -4, -3, metal_hi)      # brillo
+
+	# ---------------- punto de mira delantero (anillo sobre su base)
+	_gun_poly(img, org, d, n, 37, 43, -13, -3, metal_lo)
+	_gun_poly(img, org, d, n, 34, 46, -24, -12, metal_lo)
+	_gun_poly(img, org, d, n, 37, 43, -24, -22, metal_hi)
+	_gun_poly(img, org, d, n, 36, 44, -14, -12, metal)
+	var fs := _gun_pt(org, d, n, 40, -21)
+	_ellipse(img, int(fs.x), int(fs.y), 2, 2, metal_hi)
+
+	# ---------------- guardamanos compacto con ranuras
+	_gun_poly(img, org, d, n, 56, 118, -10, 12, poly)
+	_gun_poly(img, org, d, n, 56, 118, -10, -8, poly_hi)
+	_gun_poly(img, org, d, n, 58, 116, 10, 14, poly_lo)
+	for i in range(4):
+		_gun_poly(img, org, d, n, 66 + i * 13, 74 + i * 13, -3, 7, poly_lo)
+	for i in range(4):
+		_gun_poly(img, org, d, n, 64 + i * 13, 72 + i * 13, -8, -7, metal_lo)
+
+	# ---------------- receptor (más corto que el del rifle)
+	_gun_poly(img, org, d, n, 118, 238, -13, 5, metal)
+	_gun_poly(img, org, d, n, 138, 230, 5, 16, metal_lo)
+	_gun_poly(img, org, d, n, 118, 238, -13, -11, metal_hi)
+	_gun_poly(img, org, d, n, 120, 236, -16, -13, metal_lo)   # raíl
+	for i in range(8):
+		_gun_poly(img, org, d, n, 124 + i * 13, 129 + i * 13, -18, -16, metal)
+	_gun_poly(img, org, d, n, 176, 210, -10, -1, metal_lo)    # ventana
+	_gun_poly(img, org, d, n, 178, 207, -9, -5, metal_hi)
+	_gun_poly(img, org, d, n, 118, 134, -18, -14, metal_lo)   # manivela
+	_gun_poly(img, org, d, n, 124, 132, -16, -14, metal_hi)
+
+	# ---------------- punto rojo pequeño
+	_gun_poly(img, org, d, n, 158, 190, -29, -15, metal_lo)
+	_gun_poly(img, org, d, n, 160, 188, -29, -27, metal)
+	_gun_poly(img, org, d, n, 164, 184, -26, -17, lens)
+	_gun_poly(img, org, d, n, 165, 183, -26, -25, Color(0.35, 0.70, 0.85, 1.0))
+	var dp := _gun_pt(org, d, n, 174, -21)
+	_ellipse(img, int(dp.x), int(dp.y), 2, 2, dot)
+
+	# ---------------- cargador recto
+	_gun_poly(img, org, d, n, 142, 178, 14, 62, metal_lo)
+	_gun_poly(img, org, d, n, 145, 181, 18, 60, metal)
+	_gun_poly(img, org, d, n, 148, 151, 16, 61, metal_hi)
+	for i in range(5):
+		_gun_poly(img, org, d, n, 150 + i * 6, 154 + i * 6, 40, 58, metal_lo)
+
+	# ---------------- empuñadura y guardamonte
+	var g0 := _gun_pt(org, d, n, 240, 12)
+	var g1 := _gun_pt(org, d, n, 220, 52)
+	_line(img, int(g0.x), int(g0.y), int(g1.x), int(g1.y), 24, poly_lo)
+	var g2 := _gun_pt(org, d, n, 238, 16)
+	var g3 := _gun_pt(org, d, n, 223, 48)
+	_line(img, int(g2.x), int(g2.y), int(g3.x), int(g3.y), 3, poly_hi)
+	var t0 := _gun_pt(org, d, n, 192, 16)
+	var t1 := _gun_pt(org, d, n, 206, 30)
+	var t2 := _gun_pt(org, d, n, 222, 16)
+	_line(img, int(t0.x), int(t0.y), int(t1.x), int(t1.y), 3, metal_lo)
+	_line(img, int(t1.x), int(t1.y), int(t2.x), int(t2.y), 3, metal_lo)
+	var tr0 := _gun_pt(org, d, n, 201, 16)
+	var tr1 := _gun_pt(org, d, n, 203, 26)
+	_line(img, int(tr0.x), int(tr0.y), int(tr1.x), int(tr1.y), 2, metal)
+
+	# ---------------- mano de apoyo (guardamanos)
+	_gun_poly(img, org, d, n, 80, 122, 3, 34, glove)
+	_gun_poly(img, org, d, n, 82, 120, 3, 9, glove_hi)
+	for i in range(4):
+		_gun_poly(img, org, d, n, 82 + i * 10, 91 + i * 10, -13, 7, glove)
+		_gun_poly(img, org, d, n, 82 + i * 10, 91 + i * 10, -13, -10, glove_hi)
+		_gun_poly(img, org, d, n, 82 + i * 10, 83 + i * 10, -13, 7, glove_lo)
+	_gun_poly(img, org, d, n, 114, 128, -12, 0, glove)         # pulgar
+	_gun_poly(img, org, d, n, 115, 127, -12, -9, glove_hi)
+	_gun_poly(img, org, d, n, 80, 122, 30, 36, glove_lo)
+
+	# ---------------- mano del gatillo
+	_gun_poly(img, org, d, n, 220, 250, 20, 48, glove)
+	_gun_poly(img, org, d, n, 222, 248, 20, 27, glove_hi)
+	for i in range(3):
+		_gun_poly(img, org, d, n, 204, 221, 18 + i * 10, 27 + i * 10, glove)
+		_gun_poly(img, org, d, n, 204, 207, 18 + i * 10, 27 + i * 10, glove_hi)
+		_gun_poly(img, org, d, n, 204, 221, 26 + i * 10, 28 + i * 10, glove_lo)
+	_gun_poly(img, org, d, n, 210, 238, 4, 17, glove)          # pulgar
+	_gun_poly(img, org, d, n, 212, 236, 4, 8, glove_hi)
+	_gun_poly(img, org, d, n, 244, 252, 28, 46, glove_lo)
+
+	# ---------------- luces finales
+	_gun_poly(img, org, d, n, 122, 234, -12, -11, Color(0.44, 0.45, 0.48, 1.0))
+	_gun_poly(img, org, d, n, 60, 116, -10, -9, Color(0.34, 0.35, 0.34, 1.0))
+	_gun_poly(img, org, d, n, 30, 116, -3, -2, Color(0.50, 0.51, 0.54, 1.0))
+
+	_smg_tex = ImageTexture.create_from_image(img)
+	return _smg_tex
 
 
 static func muzzle_flash_texture() -> ImageTexture:

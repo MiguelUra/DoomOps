@@ -41,6 +41,7 @@ var hint_t := 11.0
 var online_count := 0
 var net_refresh_t := 0.0
 ## Marcador de TAB: se rellena con los datos que manda el host.
+var weapon_label: Label
 var board_root: Control
 var board_title: Label
 var board_rows: Array = []
@@ -88,6 +89,10 @@ func _ready() -> void:
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hp_bar)
 
+	weapon_label = _label(root, 15, Color(0.72, 0.75, 0.7))
+	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	weapon_label.text = "AR-15"
+
 	ammo_cap = _label(root, 16, Color(0.75, 0.78, 0.82))
 	ammo_cap.text = "MUNICIÓN"
 	ammo_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -123,7 +128,7 @@ func _ready() -> void:
 
 	hint_label = _label(root, 16, Color(0.8, 0.82, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "WASD mover   ·   SHIFT sprint   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   ESPACIO saltar   ·   ESC ratón"
+	hint_label.text = "WASD mover   ·   SHIFT sprint   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   1/2/Q armas   ·   ESPACIO saltar   ·   ESC ratón"
 
 	net_label = _label(root, 18, Color(0.55, 0.85, 1.0))
 	net_label.text = "ONLINE"
@@ -202,8 +207,11 @@ func bind(p, m) -> void:
 	player = p
 	main = m
 	player.damaged.connect(_on_damaged)
-	player.weapon.hit_confirmed.connect(_on_hit)
-	player.weapon.ammo_changed.connect(_on_ammo_changed)
+	# el jugador reemite las señales del arma activa: sobreviven al cambio de ranura
+	player.hit_confirmed.connect(_on_hit)
+	player.ammo_changed.connect(_on_ammo_changed)
+	player.weapon_changed.connect(_on_weapon_changed)
+	weapon_label.text = player.weapon.display_name()
 
 
 func _label(parent: Control, size: int, color: Color) -> Label:
@@ -258,6 +266,9 @@ func _layout() -> void:
 	hp_bar_bg.size = Vector2(250, 10)
 	hp_bar.position = Vector2(44, h - 78)
 	hp_bar.size = Vector2(250, 10)
+
+	weapon_label.position = Vector2(w - 284, h - 198)
+	weapon_label.size = Vector2(240, 20)
 
 	ammo_cap.position = Vector2(w - 284, h - 172)
 	ammo_cap.size = Vector2(240, 24)
@@ -396,6 +407,10 @@ func _on_hit(headshot: bool) -> void:
 	hit_headshot = headshot
 	Sfx.play("headshot" if headshot else "hit", -11.0,
 		randf_range(1.6, 1.75) if headshot else randf_range(0.96, 1.06))
+
+
+func _on_weapon_changed(_index: int) -> void:
+	weapon_label.text = player.weapon.display_name()
 
 
 func _on_ammo_changed(_mag: int, _reserve: int) -> void:

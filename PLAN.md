@@ -162,7 +162,7 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
 
 ### Hecho
 
-- Vertical slice offline jugable: nivel de 3 zonas generado por código, rifle
+- Vertical slice offline jugable: nivel de 4 zonas generado por código, rifle
   hitscan con ADS/recoil/recarga, enemigo billboard con LOS y strafe, HUD con
   hitmarker, loop de oleadas.
 - Sonido 100% procedural: disparo, disparo lejano, impacto, cabeza, click de
@@ -198,6 +198,15 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   rojo) con las dos manos visibles. ADS propia: vista a través de la óptica con
   cristal translúcido y punto rojo centrado; el sprite de cadera se funde con
   ella. Flag `--ads` para revisarla.
+- **Segunda arma y ala CQB**: `WeaponScript.Data` con presets (`rifle_data`,
+  `smg_data`); el jugador tiene una instancia por ranura y cambia con `1`/`2`/`Q`
+  (bloqueo de 0.32 s, munición independiente por arma). La MP5 dispara a 900 RPM,
+  pega 18 y recarga en 1.55 s; el rifle mantiene 620 RPM/26. Vista ADS propia para
+  la SMG y arte procedural de ambos viewmodels. Zona nueva al norte del hall
+  (pasillo + sala de 16×14 con pilares, coberturas juntas y pasarela) pensada
+  para combate corto. Flag `--slot=N` para arrancar con un arma, `--at=x,z` y
+  `--yaw=` para QA visual, y `--weapon-test` (22 comprobaciones) para validar
+  ranuras, munición y presets.
 - **Flujo de partida**: límite de bajas (`--limit=`), pantalla de final con
   ganador y cuenta atrás de 8 s, reinicio automático sin recargar escena (marcador
   y vida a cero), daño bloqueado mientras dura el final, y marcador con TAB
@@ -215,20 +224,19 @@ detalle y cómo revertirlo en hardware sano.
 
 ### Siguiente
 
-1. Segunda arma (SMG) y segunda zona de mapa, para probar variedad de ritmo.
-2. Equilibrio y meta tipo CoD: rachas, perks simples y respawns por equipo.
-3. Relay/NAT traversal y re-elección de host en mitad de partida (resto de MP3).
+1. Equilibrio y meta tipo CoD: rachas, perks simples y respawns por equipo.
+2. Relay/NAT traversal y re-elección de host en mitad de partida (resto de MP3).
+3. Campaña: primeras misiones con la misma base de armas y enemigos.
 
 ---
 
 ## 9. Próximos 3 pasos concretos
 
-1. **MP1**: buffer de interpolación para remotos (jitter) y predicción del
-   jugador local cuando haya latencia real (>80 ms).
-2. **Autoridad**: validar disparos y vida en el host, en vez de confiar en el
-   cliente que dispara.
-3. **Contenido**: segunda arma (SMG) y una segunda zona/altura en el mapa antes
-   de tocar Steam.
+1. **Meta**: rachas de bajas (UAV/contra-UAV) y dos perks simples, con el host
+   como autoridad de qué está activo.
+2. **MP3 final**: relay/NAT y re-elección de host sin recargar la partida.
+3. **Contenido**: tercera arma y una zona con más verticalidad antes de tocar
+   Steam.
 
 Cuando la sala de test se vea bien y el rifle se sienta bien, se vuelve a este documento y se
 planifica el multijugador con datos reales en la mano.
