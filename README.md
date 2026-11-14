@@ -58,12 +58,13 @@ scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel 2D, modo
 scripts/weapon.gd        rifle hitscan, dispersión, recarga, trazadoras, decals
 scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos
-scripts/net.gd           listen server ENet (host/cliente), puerto libre
+scripts/net.gd           listen server ENet, sondeo P2P y elección de host
 scripts/procgen.gd       texturas, sprites y materiales procedurales
 scripts/audio.gd         síntesis de todos los efectos de sonido (autoload `Sfx`)
 shaders/flat_level.gdshader   sombreado plano por cara del nivel
 tools/audio_test.gd      comprobación de que los 12 sonidos sintetizan bien
 tools/sprite_test.gd     vuelca los sprites procedurales a PNG para revisarlos
+tools/election_test.gd   casos de la elección de host (peor caso, empates, margen)
 shots/ref/               capturas de referencia del look actual
 ```
 
@@ -78,11 +79,11 @@ cada efecto:
 
 ---
 
-## Multijugador (MP0)
+## Multijugador
 
-Listen server con ENet: uno hospeda y juega; el resto se conecta. En esta fase
-cada peer simula su propio jugador y replica su transformada a 20 Hz; **no hay
-predicción ni lag compensation todavía** (eso es MP1/MP2).
+Listen server con ENet: uno hospeda y juega; el resto se conecta. Cada peer
+simula su propio jugador y replica su transformada a 20 Hz. El host es la
+autoridad de la vida y de las bajas.
 
 ```bash
 # Terminal 1 — host (escucha en 7777, o el siguiente puerto libre)
@@ -94,6 +95,11 @@ predicción ni lag compensation todavía** (eso es MP1/MP2).
 # Puerto distinto / spawn forzado para pruebas
 ... -- --host --port=7800
 ... -- --join=127.0.0.1 --port=7800 --spawn=2
+
+# Lobby con elección de host por conexión (3 procesos en la misma máquina)
+... -- --host --port=7800 --elect
+... -- --join=127.0.0.1 --port=7800 --elect
+... -- --join=127.0.0.1 --port=7800 --elect
 ```
 
 Qué funciona ya: alta/baja de jugadores, spawns deterministas, movimiento
@@ -113,9 +119,33 @@ impactos cuentan donde se vieron, no donde están 100–200 ms después.
 El HUD online muestra `ONLINE · N JUGADORES · HOST|NN ms`, refrescado 4 veces
 por segundo.
 
-Qué falta: predicción/reconciliación, validación de disparos en el host, armas
-servidas por el host, lobby de Steam y elección de host por mejor conexión. Las
-oleadas de enemigos están desactivadas en online a propósito.
+### Elección de host por mejor peor RTT
+
+Objetivo: que el host sea el peer que deja a **todos** con una conexión decente,
+no el que tiene la mejor media. Como `ENetMultiplayerPeer` es una estrella (todo
+pasa por el host), la malla se mide aparte con conexiones ENet crudas y efímeras:
+
+1. Cada peer abre un puerto de sondeo efímero (`create_host_bound("*", 0, …)`) y
+   anuncia su id, sus IPs y ese puerto por RPC al host.
+2. A los 2 s del último alta (o como máximo a los 8 s), cada peer mide el RTT
+   directo contra todos los demás: 3 muestras, se queda la menor, emparejando
+   cada eco con su envío en FIFO. Si una IP no contesta en 800 ms, prueba la
+   siguiente (LAN y luego loopback).
+3. Cada peer manda su fila al host. El host solo elige cuando **todas** las filas
+   cubren a **todos**: `min(max(RTT de cada candidato))`. Empate → id menor.
+4. Si el host actual no pierde por más de 15 ms, se queda: migrar cuesta. Si
+   pierde, manda `rpc_migrate` y todos recargan la escena contra el nuevo host
+   (que escucha en `ELECT_PORT`, 7790).
+
+La migración es de lobby, no de partida: recargar la escena reinicia ids, vida y
+marcador. `--force-host=other` fuerza la migración para probar el camino sin
+depender de que un peer tenga peor RTT. `--elect-port=` cambia el puerto del
+host elegido.
+
+Qué falta: relay/NAT traversal (hoy solo funciona en LAN o con puertos abiertos),
+lobby de Steam, re-elección si el host cae en mitad de la partida, y armas
+servidas por el host. Las oleadas de enemigos están desactivadas en online a
+propósito.
 
 ---
 
@@ -138,6 +168,9 @@ Se pasan después de `--`:
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |
 | `--spawn=N` | Fuerza el punto de spawn (0–6) para pruebas. |
+| `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
+| `--elect-port=N` | Puerto del host elegido (por defecto 7790). |
+| `--force-host=other\|N` | Fuerza el ganador de la elección, para probar la migración. |
 
 Ejemplo de iteración visual:
 

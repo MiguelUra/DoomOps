@@ -95,13 +95,20 @@ manda; los demás predicen su propio movimiento y se corrigen con el estado del 
 
 ### Orden de implementación de red
 
-| Etapa | Qué se hace | Criterio |
-|---|---|---|
-| MP0 | 2 procesos en localhost, movimiento sincronizado sin predicción | Se ven los dos jugadores moverse |
-| MP1 | Listen server + predicción del jugador local + interpolación de remotos | Se siente instantáneo con 60 ms simulados |
-| MP2 | Disparos validados en el host, daño, respawn, rondas | 1v1 jugable con un amigo |
-| MP3 | Lobby Steam + elección de host + relay | 2v2 online sin abrir puertos |
-| MP4 | Lag compensation (rewind de hitboxes) | Se acierta a lo que ves, no a lo que fue |
+| Etapa | Qué se hace | Criterio | Estado |
+|---|---|---|---|
+| MP0 | 2 procesos en localhost, movimiento sincronizado sin predicción | Se ven los dos jugadores moverse | ✅ |
+| MP1 | Listen server + interpolación de remotos (20 Hz, buffer de 100 ms) | Movimiento remoto fluido | ✅ |
+| MP2 | Disparos validados en el host, daño, regen, muerte y respawn | 1v1 jugable con un amigo | ✅ |
+| MP3 | Lobby + elección de host por mejor peor RTT + relay | 2v2 online sin abrir puertos | parcial (sin relay) |
+| MP4 | Lag compensation (rewind de hitboxes) | Se acierta a lo que ves | ✅ |
+
+**Decisión de arquitectura:** cada peer simula su propio movimiento y el host valida
+los impactos. No hay predicción ni reconciliación del jugador local porque no hay
+servidor moviendo a nadie: el input local se siente instantáneo por construcción.
+El precio es que un cliente puede teletransportarse; se mitiga validando alcance,
+cadencia, línea de visión y el punto del impacto contra el cuerpo. El host se
+elige por `min(max(RTT al resto))`.
 
 **No metas netfox en MP0.** Primero entiende el modelo con la API de Godot; netfox entra en MP1/MP2
 cuando la predicción manual se te quede corta.
@@ -174,6 +181,14 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
 - **MP1c**: lag compensation. El host rebobina la pose del objetivo al instante
   que veía el tirador (su RTT completo + la ventana de interpolación) antes de
   validar el impacto, así los tiros cuentan donde se vieron.
+- **MP3 (parcial)**: lobby con elección de host por mejor peor RTT. Cada peer abre
+  un puerto de sondeo efímero y mide el RTT directo contra los demás con ENet
+  crudo (3 muestras, FIFO para emparejar ecos); el host junta la matriz y elige
+  `min(max(RTT))`, con 15 ms de margen para no migrar por nada. Si gana otro,
+  `rpc_migrate` recarga la escena contra el nuevo host. Probado con 3 procesos:
+  matriz completa, host actual se queda, y migración forzada (`--force-host=other`)
+  con todos reconectando a 7790. Falta relay/NAT y re-elección en partida.
+  `tools/election_test.gd` cubre la matemática (7 casos).
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
 - Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,

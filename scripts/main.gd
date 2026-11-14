@@ -41,6 +41,17 @@ var scores := {}  # peer_id -> kills
 var spawn_override := -1
 var offline_spawn := Vector3(0, 0.2, 8)
 
+# --- lobby / elección de host
+var elect := false
+var elect_port := Net.ELECT_PORT
+var elect_t := 0.0
+var probe_sent := false
+var probe_rows := {}
+var peer_addrs := {}       # id -> {id, ips, port}
+var elect_done := false
+var forced_host := 0       # 0 = normal, -1 = primer cliente (tests)
+var migrated := false
+
 
 func _ready() -> void:
 	_setup_input()
@@ -51,6 +62,12 @@ func _ready() -> void:
 	offline_spawn = data.player_spawn
 
 	_parse_net_args()
+	# tras una migración de host la escena se recarga y arranca con esto
+	if Net.resume_mode != "":
+		net_mode = Net.resume_mode
+		net_ip = Net.resume_ip
+		net_port = Net.resume_port
+		Net.resume_mode = ""
 	if net_mode != "":
 		Net.peer_joined.connect(_on_peer_joined)
 		Net.peer_left.connect(_on_peer_left)
@@ -60,6 +77,15 @@ func _ready() -> void:
 			Net.start_host(net_port)
 		else:
 			Net.start_client(net_ip, net_port)
+		if elect and not Net.elected:
+			Net.start_probe_server()
+			if Net.is_host:
+				peer_addrs[multiplayer.get_unique_id()] = {
+					"id": multiplayer.get_unique_id(),
+					"ips": Net.local_addresses(),
+					"port": Net.probe_port,
+				}
+		elect_done = Net.elected
 
 	_spawn_local_player()
 
@@ -106,6 +132,13 @@ func _parse_net_args() -> void:
 			net_port = arg.substr(7).to_int()
 		elif arg.begins_with("--spawn="):
 			spawn_override = arg.substr(8).to_int()
+		elif arg == "--elect":
+			elect = true
+		elif arg.begins_with("--elect-port="):
+			elect_port = arg.substr(13).to_int()
+		elif arg.begins_with("--force-host="):
+			var v := arg.substr(13)
+			forced_host = -1 if v == "other" else v.to_int()
 
 
 func _spawn_local_player() -> void:
@@ -194,6 +227,8 @@ func _on_net_connected() -> void:
 	print("[net] conectado como ", multiplayer.get_unique_id())
 	if hud != null:
 		hud.announce("CONECTADO")
+	if elect:
+		rpc_hello.rpc_id(1, Net.local_addresses(), Net.probe_port)
 
 
 func _on_net_failed() -> void:
@@ -229,6 +264,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_lobby_tick(delta)
 	if player == null:
 		return
 
@@ -342,6 +378,204 @@ func _update_score() -> void:
 	for id in ids:
 		parts.append("J%d %d" % [id, scores[id]])
 	hud.set_score("   ·   ".join(parts))
+
+
+# ---------------------------------------------------------------- lobby / elección
+#
+# "Mejor peor caso": cada peer mide su RTT directo contra todos los demás, manda
+# su fila al host, y el host elige el candidato cuyo peor enlace sea el menor.
+# Así se protege al jugador con peor conexión en vez de optimizar la media.
+# Si el elegido no es el host actual, todos se reconectan a él (la escena se
+# recarga: es un lobby, la partida aún no ha empezado).
+
+const ELECT_DELAY := 2.0      # margen para que el lobby se estabilice
+const ELECT_DEADLINE := 8.0   # sin filas completas, se queda el host actual
+
+
+func _lobby_tick(delta: float) -> void:
+	if Net.probe_port > 0:
+		Net.poll_probe_server()
+	if not elect or not Net.online or elect_done or migrated:
+		return
+	elect_t += delta
+	if not probe_sent and elect_t >= ELECT_DELAY:
+		probe_sent = true
+		_measure_row()
+	if not Net.is_host or not probe_sent:
+		return
+	if elect_t >= ELECT_DEADLINE or _rows_complete():
+		elect_done = true
+		_elect_now()
+
+
+## Solo se puede elegir cuando TODAS las filas cubren a TODOS los peers: una fila
+## vieja (medida antes de que entrara alguien) dejaría fuera a un candidato.
+func _rows_complete() -> bool:
+	if peer_addrs.size() < 2:
+		return false
+	for id in peer_addrs.keys():
+		var row: Dictionary = probe_rows.get(int(id), {})
+		for o in peer_addrs.keys():
+			if int(o) == int(id):
+				continue
+			if not row.has(int(o)) or int(row[int(o)]) < 0:
+				return false
+	return true
+
+
+## Mide el RTT contra todos y manda la fila al host (el host se la guarda).
+func _measure_row() -> void:
+	var targets: Array = []
+	for id in peer_addrs.keys():
+		if int(id) == player.net_id:
+			continue
+		targets.append(peer_addrs[id])
+	if targets.is_empty():
+		return
+	var row: Dictionary = await Net.probe_all(targets)
+	print("[elect] J%d fila: %s" % [player.net_id, str(row)])
+	if Net.is_host:
+		probe_rows[player.net_id] = row
+	else:
+		rpc_probe_row.rpc_id(1, row)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_probe_row(row: Dictionary) -> void:
+	if not Net.is_host:
+		return
+	probe_rows[multiplayer.get_remote_sender_id()] = row
+
+
+## Cada peer anuncia cómo llegar a su puerto de sondeo. El host reparte la lista.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_hello(ips: Array, probe_p: int) -> void:
+	if not Net.is_host:
+		return
+	var id := multiplayer.get_remote_sender_id()
+	peer_addrs[id] = { "id": id, "ips": ips, "port": probe_p }
+	_broadcast_addrs()
+	if not migrated:
+		rpc_elect_reset.rpc()
+
+
+func _broadcast_addrs() -> void:
+	var list: Array = []
+	for id in peer_addrs.keys():
+		list.append(peer_addrs[id])
+	rpc_addrs.rpc(list)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_addrs(list: Array) -> void:
+	peer_addrs.clear()
+	for e in list:
+		peer_addrs[int(e.id)] = e
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_elect_reset() -> void:
+	if migrated or Net.elected:
+		return
+	elect_t = 0.0
+	probe_sent = false
+	elect_done = false
+	probe_rows.clear()
+	if Net.is_host and not peer_addrs.has(player.net_id):
+		peer_addrs[player.net_id] = {
+			"id": player.net_id, "ips": Net.local_addresses(), "port": Net.probe_port }
+
+
+func _elect_now() -> void:
+	var ids: Array = peer_addrs.keys()
+	var matrix := {}
+	for c in ids:
+		var row: Dictionary = probe_rows.get(int(c), {})
+		var full := true
+		for o in ids:
+			if int(o) == int(c):
+				continue
+			if not row.has(int(o)):
+				full = false
+				break
+		if full and row.size() > 0:
+			matrix[int(c)] = row
+	Net.elected = true
+	if matrix.is_empty():
+		print("[elect] sin filas completas: se queda J%d" % player.net_id)
+		return
+	var winner: int = Net.pick_host(matrix, player.net_id)
+	if forced_host == -1:
+		for i in ids:
+			if int(i) != player.net_id:
+				winner = int(i)
+				break
+	elif forced_host > 0:
+		winner = forced_host
+	print("[elect] matriz=%s  gana J%d (peor %.0f ms)" % [
+		str(matrix), winner, _worst_rtt(matrix, winner)])
+	if winner == player.net_id:
+		if hud != null:
+			hud.announce("HOST: TÚ")
+		# que todos sepan que la elección terminó, aunque el host no cambie
+		rpc_elected_done.rpc()
+		return
+	_migrate(winner)
+
+
+@rpc("authority", "call_remote", "reliable")
+func rpc_elected_done() -> void:
+	Net.elected = true
+
+
+func _worst_rtt(matrix: Dictionary, id: int) -> float:
+	var row: Dictionary = matrix.get(id, {})
+	var worst := 0
+	for o in row.keys():
+		worst = maxi(worst, int(row[o]))
+	return float(worst)
+
+
+## Host -> todos: el host elegido es otro. Se recarga la escena y todos arrancan
+## contra él (él como listen server). Cuesta un par de segundos, pero estamos en
+## el lobby y no en mitad de la partida.
+func _migrate(winner: int) -> void:
+	if migrated:
+		return
+	rpc_migrate.rpc(winner, elect_port)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_migrate(winner: int, target_port: int) -> void:
+	if migrated:
+		return
+	migrated = true
+	# la elección ya está hecha: al recargar la escena nadie vuelve a votar
+	Net.elected = true
+	var i_am := winner == int(player.net_id)
+	var entry: Dictionary = peer_addrs.get(winner, {})
+	var ip := "127.0.0.1"
+	if entry.has("ips") and not (entry.ips as Array).is_empty():
+		ip = str((entry.ips as Array)[0])
+	print("[elect] migrando a J%d (%s:%d)%s" % [
+		winner, ip, target_port, "  [soy el nuevo host]" if i_am else ""])
+	if hud != null:
+		hud.announce("MIGRANDO DE HOST…")
+	# el RPC va en reliable pero ENet lo envía en el siguiente tick: si cerramos
+	# el socket de inmediato, los clientes no llegan a enterarse.
+	await get_tree().create_timer(0.3).timeout
+	Net.stop_probe_server()
+	Net.leave()
+	if i_am:
+		await get_tree().create_timer(0.8).timeout
+		Net.resume_mode = "host"
+		Net.resume_port = target_port
+	else:
+		await get_tree().create_timer(1.6).timeout
+		Net.resume_mode = "client"
+		Net.resume_ip = ip
+		Net.resume_port = target_port
+	get_tree().reload_current_scene()
 
 
 # ---------------------------------------------------------------- combate online
