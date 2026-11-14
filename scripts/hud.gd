@@ -38,6 +38,8 @@ var hit_headshot := false
 var damage_alpha := 0.0
 var announce_t := 0.0
 var hint_t := 11.0
+var online_count := 0
+var net_refresh_t := 0.0
 
 
 func _ready() -> void:
@@ -250,6 +252,14 @@ func _process(delta: float) -> void:
 		wave_label.text = "OLEADA %d" % main.wave
 		score_label.text = "SCORE %d" % main.score
 
+	# el ping se refresca 4 veces por segundo: no hace falta más y así no
+	# reconstruimos el texto en cada frame.
+	if Net.online:
+		net_refresh_t -= delta
+		if net_refresh_t <= 0.0:
+			net_refresh_t = 0.25
+			_refresh_net_label()
+
 	hit_alpha = move_toward(hit_alpha, 0.0, delta * 5.0)
 	damage_alpha = move_toward(damage_alpha, 0.0, delta * 2.2)
 	damage_rect.color.a = damage_alpha
@@ -293,11 +303,21 @@ func announce(text: String) -> void:
 
 ## Modo online: oculta el marcador de oleadas y muestra el número de jugadores.
 func set_online(count: int) -> void:
+	online_count = count
 	wave_label.visible = false
 	score_label.visible = false
 	net_label.visible = true
-	net_label.text = "ONLINE  ·  %d %s" % [count, "JUGADOR" if count == 1 else "JUGADORES"]
 	score_line.visible = true
+	_refresh_net_label()
+
+
+func _refresh_net_label() -> void:
+	var conn := "HOST"
+	if not Net.is_host:
+		var ms := Net.rtt_ms()
+		conn = "%d ms" % ms if ms > 0 else "…"
+	net_label.text = "ONLINE  ·  %d %s  ·  %s" % [
+		online_count, "JUGADOR" if online_count == 1 else "JUGADORES", conn]
 
 
 func set_score(text: String) -> void:

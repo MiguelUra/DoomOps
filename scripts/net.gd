@@ -102,6 +102,26 @@ func is_ready() -> bool:
 	return peer.get_connection_status() == MultiplayerPeer.CONNECTION_CONNECTED
 
 
+## RTT de este peer contra el host, en ms. 0 si somos el host, no hay red o
+## ENet todavía no tiene muestras (los primeros paquetes).
+func rtt_ms() -> int:
+	if not online or is_host:
+		return 0
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null:
+		return 0
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return 0
+	# el estado de conexión tarda un frame en caer tras cerrar el socket: si el
+	# peer 1 ya no está en la lista, get_statistic reventaría con peer nulo.
+	if not multiplayer.get_peers().has(1):
+		return 0
+	var ep := peer.get_peer(1)
+	if ep == null or not is_instance_valid(ep):
+		return 0
+	return int(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+
 func leave() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()

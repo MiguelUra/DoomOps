@@ -164,6 +164,9 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
 - **MP0 funcionando**: listen server ENet, alta/baja de jugadores, spawns
   deterministas, sync de transformada a 20 Hz, sprite de jugador remoto, daño
   por RPC al dueño, muerte/respawn y contador de jugadores en el HUD.
+- **MP1a**: buffer de estados con interpolación para los remotos (render 100 ms
+  en el pasado, 20 Hz de envío, tope de 48 estados), ping real de ENet en el HUD
+  y flags `--move`/`--net-log` para probar el netcode sin teclado.
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
 - Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,

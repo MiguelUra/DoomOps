@@ -24,6 +24,8 @@ var shot_path := ""
 var shot_frames := 0
 var shot_taken := false
 var demo_fire := false
+## logs de red para depurar el netcode (--net-log)
+var net_log := false
 var demo_t := 0.0
 
 # --- red
@@ -70,6 +72,11 @@ func _ready() -> void:
 	demo_fire = "--demo-fire" in OS.get_cmdline_user_args()
 	if "--ads" in OS.get_cmdline_user_args():
 		player.force_ads = true
+	if "--move" in OS.get_cmdline_user_args():
+		player.demo_move = true
+	if "--net-log" in OS.get_cmdline_user_args():
+		net_log = true
+		player.net_log = true
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -124,11 +131,11 @@ func _spawn_remote(id: int) -> void:
 	var p = PlayerScript.new()
 	p.is_local = false
 	p.net_id = id
+	p.net_log = net_log
 	p.name = "P_%d" % id
 	add_child(p)
 	p.set_spawn(_spawn_for(id))
 	p.face_center()
-	p.net_pos = p.position
 	peers[id] = p
 	print("[net] jugador remoto %d" % id)
 	if hud != null:

@@ -97,9 +97,13 @@ predicción ni lag compensation todavía** (eso es MP1/MP2).
 ```
 
 Qué funciona ya: alta/baja de jugadores, spawns deterministas, movimiento
-interpolado, etiqueta con el id, daño entre jugadores (el disparo pide al dueño
-aplicar el daño), muerte y respawn, contador de jugadores, marcador de bajas y
+interpolado (buffer de estados con 100 ms de retraso de render), etiqueta con el
+id, daño entre jugadores (el disparo pide al dueño aplicar el daño), muerte y
+respawn, contador de jugadores con ping (RTT de ENet), marcador de bajas y
 killfeed.
+
+El HUD online muestra `ONLINE · N JUGADORES · HOST|NN ms`, refrescado 4 veces
+por segundo.
 
 Qué falta: predicción/reconciliación, validación de disparos en el host, armas
 servidas por el host, lobby de Steam y elección de host por mejor conexión. Las
@@ -119,6 +123,8 @@ Se pasan después de `--`:
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
 | `--demo-fire` | El jugador dispara solo: sirve para revisar feedback en capturas. |
 | `--ads` | Fuerza la mira (ADS) para revisar la vista por la óptica. |
+| `--move` | El jugador camina en círculos solo: sirve para probar el netcode. |
+| `--net-log` | Imprime cada segundo la posición interpolada de los remotos. |
 | `--host` | Arranca un listen server. |
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |

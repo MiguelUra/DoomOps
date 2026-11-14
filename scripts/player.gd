@@ -11,6 +11,11 @@ signal health_changed(hp: float, max_hp: float)
 const ProcGen := preload("res://scripts/procgen.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 
+# --- red
+const NET_SEND_INTERVAL := 0.05   # 20 Hz
+const NET_INTERP := 0.10         # retraso de render de los remotos
+const NET_BUFFER_MAX := 48
+
 # --- movimiento (CoD clásico con piernas ágiles)
 const WALK_SPEED := 6.5
 const SPRINT_SPEED := 9.2
@@ -33,8 +38,9 @@ var invuln := 0.0
 # --- red
 var is_local := true
 var net_id := 1
-var net_pos := Vector3.ZERO
-var net_yaw := 0.0
+## Estados recibidos del remoto: {t, pos, yaw, hp, alive}. Se renderiza con
+## ~100 ms de retraso interpolando entre los dos que rodean ese instante.
+var net_states: Array = []
 var net_accum := 0.0
 var net_sprite: Sprite3D
 var net_got_state := false
@@ -47,6 +53,9 @@ var hud
 
 var ads := 0.0
 var force_ads := false
+var demo_move := false
+var net_log := false
+var net_log_t := 0.0
 var recoil := Vector2.ZERO
 var view_kick := 0.0
 var shake := 0.0
@@ -228,6 +237,10 @@ func _physics_process(delta: float) -> void:
 		return
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	if demo_move:
+		# caminata sintética para probar el netcode sin teclado (MP1)
+		var t := Time.get_ticks_msec() * 0.001
+		input_dir = Vector2(cos(t * 1.1), sin(t * 1.3)) * 0.9
 	var wish := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 
 	var sprinting := Input.is_action_pressed("sprint") and ads < 0.15 and input_dir.y < -0.1
@@ -336,38 +349,74 @@ func _process(delta: float) -> void:
 
 # ---------------------------------------------------------------- red
 
-## 20 Hz alcanza para MP0. La posición va sin comprimir y sin predicción:
-## el remoto simplemente interpola hacia el último estado recibido.
+## 20 Hz de envío: suficiente para un rifle hitscan con interpolación del lado
+## receptor. Todavía sin predicción del jugador local (llega en MP1b).
 func _net_send(delta: float) -> void:
 	if not Net.is_ready():
 		return
 	net_accum += delta
-	if net_accum < 0.05:
+	if net_accum < NET_SEND_INTERVAL:
 		return
 	net_accum = 0.0
 	net_state.rpc(global_position, rotation.y, head.rotation.x if head else 0.0, health, alive)
 
 
-func _remote_tick(delta: float) -> void:
-	var k := clampf(delta * 14.0, 0.0, 1.0)
-	global_position = global_position.lerp(net_pos, k)
-	rotation.y = lerp_angle(rotation.y, net_yaw, k)
+## Interpolación con buffer: se dibuja al remoto NET_INTERP segundos en el
+## pasado y se mezcla entre los dos estados que rodean ese instante. Con 20 Hz
+## de envío el movimiento queda continuo aunque lleguen paquetes irregulares.
+func _remote_tick(_delta: float) -> void:
+	if net_states.is_empty():
+		return
+	var rt := Time.get_ticks_msec() * 0.001 - NET_INTERP
+	while net_states.size() > 2 and net_states[1].t <= rt:
+		net_states.pop_front()
+	var a: Dictionary = net_states[0]
+	var pos: Vector3 = a.pos
+	var yaw: float = a.yaw
+	if net_states.size() >= 2:
+		var b: Dictionary = net_states[1]
+		var span: float = maxf(b.t - a.t, 0.0001)
+		var f := clampf((rt - a.t) / span, 0.0, 1.0)
+		var bpos: Vector3 = b.pos
+		pos = pos.lerp(bpos, f)
+		yaw = lerp_angle(yaw, b.yaw, f)
+	global_position = pos
+	rotation.y = yaw
+	health = a.hp
+	alive = a.alive
 	if net_sprite != null:
 		net_sprite.visible = alive
-		net_sprite.position.y = 0.98 + sin(Time.get_ticks_msec() * 0.005) * 0.01
+		net_sprite.position.y = 1.0 + sin(Time.get_ticks_msec() * 0.005) * 0.01
+	if net_log:
+		net_log_t += _delta
+		if net_log_t >= 1.0:
+			net_log_t = 0.0
+			print("[net] J%d render=%s buffer=%d hp=%.0f" % [
+				net_id, str(global_position.snapped(Vector3(0.1, 0.1, 0.1))),
+				net_states.size(), health])
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
 func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: bool) -> void:
 	if is_local:
 		return
-	net_pos = pos
-	net_yaw = yaw
-	health = hp
-	alive = alive_state
+	var now := Time.get_ticks_msec() * 0.001
+	if not net_states.is_empty():
+		var last: Dictionary = net_states[net_states.size() - 1]
+		# descarta duplicados (reordenación / reenvío de ENet)
+		var lpos: Vector3 = last.pos
+		if lpos.is_equal_approx(pos) and absf(last.yaw - yaw) < 0.0005:
+			return
+	net_states.append({ "t": now, "pos": pos, "yaw": yaw, "hp": hp, "alive": alive_state })
+	while net_states.size() > NET_BUFFER_MAX:
+		net_states.pop_front()
 	if not net_got_state:
 		net_got_state = true
 		print("[net] primer estado de J%d en %s" % [net_id, str(pos.snapped(Vector3(0.1, 0.1, 0.1)))])
+	# primer paquete: coloca al remoto donde toca sin interpolar desde el origen
+	if net_states.size() == 1:
+		global_position = pos
+		rotation.y = yaw
 
 
 ## El que dispara pide al dueño del jugador que aplique el daño. En MP2 esto
