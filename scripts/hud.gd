@@ -12,6 +12,15 @@ class Crosshair extends Control:
 		if hud != null:
 			hud.render_crosshair(self)
 
+
+## Radar del UAV. Solo se dibuja mientras el jugador local tiene la racha activa.
+class Radar extends Control:
+	var hud
+
+	func _draw() -> void:
+		if hud != null:
+			hud.render_radar(self)
+
 var health_num: Label
 var health_cap: Label
 var hp_bar_bg: ColorRect
@@ -32,6 +41,9 @@ var health_panel: TextureRect
 var ammo_panel: TextureRect
 var top_panel: TextureRect
 var crosshair: Control
+var radar: Control
+## Alcance del radar del UAV, en metros.
+const RADAR_RANGE := 45.0
 
 var hit_alpha := 0.0
 var hit_headshot := false
@@ -143,6 +155,14 @@ func _ready() -> void:
 	killfeed_box.alignment = BoxContainer.ALIGNMENT_BEGIN
 	killfeed_box.add_theme_constant_override("separation", 2)
 	root.add_child(killfeed_box)
+
+	# el radar va encima de los degradados pero debajo del marcador
+	radar = Radar.new()
+	radar.hud = self
+	radar.size = Vector2(168, 168)
+	radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	radar.visible = false
+	root.add_child(radar)
 
 	_build_board(root)
 
@@ -281,6 +301,9 @@ func _layout() -> void:
 	top_panel.position = Vector2(0, 0)
 	top_panel.size = Vector2(w, 130)
 
+	radar.position = Vector2(26, 54)
+	radar.size = Vector2(168, 168)
+
 	wave_label.position = Vector2(w * 0.5 - 250, 20)
 	wave_label.size = Vector2(500, 36)
 	score_label.position = Vector2(w * 0.5 - 250, 56)
@@ -397,6 +420,16 @@ func _process(delta: float) -> void:
 
 	crosshair.queue_redraw()
 
+	# radar del UAV: visible solo mientras dura la racha del jugador local
+	var uav_on: bool = main != null and main.uav_active(player.net_id)
+	radar.visible = uav_on
+	if uav_on:
+		radar.modulate.a = 1.0
+		var rem: float = main.uav_remaining(player.net_id)
+		if rem < 3.0:
+			radar.modulate.a = 0.45 + 0.55 * absf(sin(rem * 6.0))
+		radar.queue_redraw()
+
 
 func _on_damaged(amount: float) -> void:
 	damage_alpha = clampf(damage_alpha + 0.18 + amount * 0.006, 0.0, 0.6)
@@ -493,6 +526,61 @@ func killfeed(killer: int, victim: int) -> void:
 	tw.tween_interval(4.0)
 	tw.tween_property(l, "modulate:a", 0.0, 0.9)
 	tw.tween_callback(l.queue_free)
+
+
+## Radar circular del UAV: puntos rojos para los rivales vivos dentro del
+## alcance, orientado como la cámara (arriba = hacia donde miras).
+func render_radar(rc: Control) -> void:
+	var s: Vector2 = rc.size
+	var center := s * 0.5
+	var radius: float = minf(s.x, s.y) * 0.5 - 8.0
+
+	rc.draw_circle(center, radius, Color(0.02, 0.06, 0.055, 0.72))
+	for i in range(1, 4):
+		rc.draw_arc(center, radius * float(i) / 3.0, 0.0, TAU, 40,
+			Color(0.35, 0.85, 0.70, 0.16), 1.0)
+	for ang in [0.0, PI * 0.5, PI, PI * 1.5]:
+		rc.draw_line(center, center + Vector2(cos(ang), sin(ang)) * radius,
+			Color(0.35, 0.85, 0.70, 0.14), 1.0)
+	rc.draw_arc(center, radius, 0.0, TAU, 48, Color(0.40, 0.95, 0.78, 0.9), 2.0)
+
+	# barrido giratorio, solo decorativo
+	var sweep: float = fmod(Time.get_ticks_msec() * 0.0018, TAU)
+	rc.draw_line(center, center + Vector2(cos(sweep), sin(sweep)) * radius,
+		Color(0.55, 1.0, 0.85, 0.5), 2.0)
+
+	# el jugador local, siempre en el centro mirando arriba
+	rc.draw_colored_polygon(PackedVector2Array([
+		center + Vector2(0.0, -8.0),
+		center + Vector2(6.0, 7.0),
+		center + Vector2(0.0, 3.5),
+		center + Vector2(-6.0, 7.0),
+	]), Color(0.82, 1.0, 0.9, 0.95))
+
+	if player == null or main == null or main.peers == null:
+		return
+	var yaw: float = player.rotation.y
+	var fwd := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	for id in main.peers.keys():
+		if id == player.net_id:
+			continue
+		var p = main.peers[id]
+		if p == null or not p.alive:
+			continue
+		var rel: Vector3 = p.global_position - player.global_position
+		var f: float = rel.dot(fwd)
+		var r: float = rel.dot(right)
+		if Vector2(r, f).length() > RADAR_RANGE:
+			continue
+		var pt := center + Vector2(r, -f) / RADAR_RANGE * radius
+		rc.draw_circle(pt, 3.0, Color(1.0, 0.32, 0.22, 0.30))
+		rc.draw_circle(pt, 5.5, Color(1.0, 0.28, 0.18, 0.95))
+		rc.draw_arc(pt, 5.5, 0.0, TAU, 14, Color(1.0, 0.62, 0.42, 0.55), 1.0)
+
+	var font := ThemeDB.fallback_font
+	rc.draw_string(font, Vector2(12, 22), "UAV", HORIZONTAL_ALIGNMENT_LEFT, -1, 14,
+		Color(0.62, 1.0, 0.82, 0.95))
 
 
 func render_crosshair(ci: Control) -> void:

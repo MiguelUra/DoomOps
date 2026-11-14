@@ -207,6 +207,10 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   para combate corto. Flag `--slot=N` para arrancar con un arma, `--at=x,z` y
   `--yaw=` para QA visual, y `--weapon-test` (22 comprobaciones) para validar
   ranuras, munición y presets.
+- **Rachas**: 3 bajas sin morir activan un UAV de 12 s (autoridad del host,
+  `rpc_uav`). El HUD estrena radar circular orientado a la cámara con los rivales
+  vivos a menos de 45 m, barrido animado y parpadeo en los últimos 3 s. La racha
+  se pierde al morir y se limpia al reiniciar la partida. Flag `--uav` para QA.
 - **Flujo de partida**: límite de bajas (`--limit=`), pantalla de final con
   ganador y cuenta atrás de 8 s, reinicio automático sin recargar escena (marcador
   y vida a cero), daño bloqueado mientras dura el final, y marcador con TAB
@@ -224,7 +228,7 @@ detalle y cómo revertirlo en hardware sano.
 
 ### Siguiente
 
-1. Equilibrio y meta tipo CoD: rachas, perks simples y respawns por equipo.
+1. Perks simples y respawns por equipo (TDM), con el host como autoridad.
 2. Relay/NAT traversal y re-elección de host en mitad de partida (resto de MP3).
 3. Campaña: primeras misiones con la misma base de armas y enemigos.
 
@@ -232,8 +236,7 @@ detalle y cómo revertirlo en hardware sano.
 
 ## 9. Próximos 3 pasos concretos
 
-1. **Meta**: rachas de bajas (UAV/contra-UAV) y dos perks simples, con el host
-   como autoridad de qué está activo.
+1. **Meta**: perks simples y TDM con respawns por equipo, host como autoridad.
 2. **MP3 final**: relay/NAT y re-elección de host sin recargar la partida.
 3. **Contenido**: tercera arma y una zona con más verticalidad antes de tocar
    Steam.

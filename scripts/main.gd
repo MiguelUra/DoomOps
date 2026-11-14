@@ -124,6 +124,8 @@ func _ready() -> void:
 		hud.force_board = true
 	if "--weapon-test" in OS.get_cmdline_user_args():
 		_weapon_self_test()
+	if "--uav" in OS.get_cmdline_user_args():
+		uav_until[player.net_id] = Time.get_ticks_msec() * 0.001 + 999.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--slot="):
 			player.equip(maxi(0, arg.substr(7).to_int() - 1))
@@ -514,6 +516,47 @@ func register_kill(killer: int, victim: int) -> void:
 	# el límite de bajas cierra la partida; solo el host decide cuándo
 	if Net.is_host and not match_over and killer != 0 and int(scores.get(killer, 0)) >= match_limit:
 		_server_match_over(killer)
+	# rachas: el host decide el UAV y lo anuncia a todos
+	if Net.is_host and killer != 0 and victim != 0 and not match_over:
+		_host_streak(killer, victim)
+
+
+# ---------------------------------------------------------------- rachas
+
+const STREAK_UAV := 3
+const UAV_TIME := 12.0
+
+var streaks := {}           # host: id -> bajas seguidas sin morir
+var uav_until := {}         # todos: id -> instante local en que caduca su UAV
+
+
+## Racha del host: 3 bajas sin morir activan un UAV de 12 s para ese jugador.
+func _host_streak(killer: int, victim: int) -> void:
+	streaks[victim] = 0
+	streaks[killer] = int(streaks.get(killer, 0)) + 1
+	if int(streaks[killer]) < STREAK_UAV:
+		return
+	streaks[killer] = 0
+	uav_until[killer] = Time.get_ticks_msec() * 0.001 + UAV_TIME
+	print("[uav] J%d activa UAV (%d bajas)" % [killer, STREAK_UAV])
+	rpc_uav.rpc(killer, UAV_TIME)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_uav(owner_id: int, duration: float) -> void:
+	uav_until[owner_id] = Time.get_ticks_msec() * 0.001 + duration
+	if hud != null and owner_id == player.net_id:
+		hud.announce("UAV EN LÍNEA")
+		Sfx.play("pickup", -9.0, 1.12)
+
+
+## ¿El jugador `id` tiene un UAV activo? Lo consulta el HUD para el radar.
+func uav_active(id: int) -> bool:
+	return uav_remaining(id) > 0.0
+
+
+func uav_remaining(id: int) -> float:
+	return maxf(0.0, float(uav_until.get(id, 0.0)) - Time.get_ticks_msec() * 0.001)
 
 
 # ---------------------------------------------------------------- flujo de partida
@@ -557,6 +600,7 @@ func _restart_match() -> void:
 	protect_until.clear()
 	dmg_at.clear()
 	hp_sent.clear()
+	streaks.clear()
 	for id in peers.keys():
 		hp_by_id[int(id)] = _max_hp()
 		protect_until[int(id)] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
@@ -568,6 +612,7 @@ func rpc_restart() -> void:
 	scores.clear()
 	deaths.clear()
 	board.clear()
+	uav_until.clear()
 	match_over = false
 	match_winner = 0
 	match_end_t = 0.0

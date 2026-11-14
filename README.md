@@ -151,6 +151,13 @@ marcador se queda visible con las estadísticas finales. El ping que muestra es
 el que mide el host: en una máquina local puede salir más alto que el del HUD
 del cliente porque incluye el tiempo de respuesta del proceso que renderiza.
 
+**Rachas: UAV.** Tres bajas sin morir activan un UAV de 12 s para ese jugador.
+El host lleva la racha y manda `rpc_uav`; el resto solo obedece. Durante el UAV
+aparece un radar circular arriba a la izquierda con los rivales vivos a menos de
+45 m, orientado como la cámara (arriba = hacia donde miras). Al morir se pierde
+la racha, y el UAV se mantiene aunque mueras después de activarlo. `--uav` lo
+fuerza para QA visual.
+
 ### Elección de host por mejor peor RTT
 
 Objetivo: que el host sea el peer que deja a **todos** con una conexión decente,
@@ -205,6 +212,7 @@ Se pasan después de `--`:
 | `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
 | `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
 | `--weapon-test` | Prueba automática de armas (ranuras, munición, recarga) y sale. |
+| `--uav` | Activa el UAV del jugador local al arrancar (QA del radar). |
 | `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
 | `--elect-port=N` | Puerto del host elegido (por defecto 7790). |
 | `--limit=N` | Bajas para cerrar la partida (por defecto 20). |
