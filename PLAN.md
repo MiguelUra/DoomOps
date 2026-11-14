@@ -171,6 +171,9 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   host valida (daño máximo, cadencia, línea de visión con margen por el lag) y
   transmite vida, muerte, respawn y regeneración. La víctima ya no decide si
   muere. Flag `--hit-test` para probarlo sin apuntar.
+- **MP1c**: lag compensation. El host rebobina la pose del objetivo al instante
+  que veía el tirador (su RTT completo + la ventana de interpolación) antes de
+  validar el impacto, así los tiros cuentan donde se vieron.
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
 - Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,

@@ -106,6 +106,10 @@ de visión, lleva la vida de todos, y reparte salud y bajas por RPC. La
 regeneración también es del host, así que un cliente no puede curarse ni
 declararse vivo.
 
+**Lag compensation**: antes de validar, el host rebobina la pose del objetivo al
+instante que veía el tirador (RTT completo + ventana de interpolación). Los
+impactos cuentan donde se vieron, no donde están 100–200 ms después.
+
 El HUD online muestra `ONLINE · N JUGADORES · HOST|NN ms`, refrescado 4 veces
 por segundo.
 

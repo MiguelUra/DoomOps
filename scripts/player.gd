@@ -364,24 +364,13 @@ func _net_send(delta: float) -> void:
 ## Interpolación con buffer: se dibuja al remoto NET_INTERP segundos en el
 ## pasado y se mezcla entre los dos estados que rodean ese instante. Con 20 Hz
 ## de envío el movimiento queda continuo aunque lleguen paquetes irregulares.
+## El buffer no se recorta por delante: el host lo usa para rebobinar (lag comp).
 func _remote_tick(_delta: float) -> void:
 	if net_states.is_empty():
 		return
-	var rt := Time.get_ticks_msec() * 0.001 - NET_INTERP
-	while net_states.size() > 2 and net_states[1].t <= rt:
-		net_states.pop_front()
-	var a: Dictionary = net_states[0]
-	var pos: Vector3 = a.pos
-	var yaw: float = a.yaw
-	if net_states.size() >= 2:
-		var b: Dictionary = net_states[1]
-		var span: float = maxf(b.t - a.t, 0.0001)
-		var f := clampf((rt - a.t) / span, 0.0, 1.0)
-		var bpos: Vector3 = b.pos
-		pos = pos.lerp(bpos, f)
-		yaw = lerp_angle(yaw, b.yaw, f)
-	global_position = pos
-	rotation.y = yaw
+	var s := sample_state(Time.get_ticks_msec() * 0.001 - NET_INTERP)
+	global_position = s.pos
+	rotation.y = s.yaw
 	if net_sprite != null:
 		net_sprite.visible = alive
 		net_sprite.position.y = 1.0 + sin(Time.get_ticks_msec() * 0.005) * 0.01
@@ -392,6 +381,26 @@ func _remote_tick(_delta: float) -> void:
 			print("[net] J%d render=%s buffer=%d hp=%.0f alive=%s" % [
 				net_id, str(global_position.snapped(Vector3(0.1, 0.1, 0.1))),
 				net_states.size(), health, str(alive)])
+
+
+## Estado interpolado del remoto en un instante pasado (reloj local del host).
+## Es la pieza que permite validar un disparo contra donde el tirador lo vio.
+func sample_state(at_time: float) -> Dictionary:
+	if net_states.is_empty():
+		return { "pos": global_position, "yaw": rotation.y }
+	var first: Dictionary = net_states[0]
+	if at_time <= first.t:
+		return first
+	for i in range(net_states.size() - 1):
+		var a: Dictionary = net_states[i]
+		var b: Dictionary = net_states[i + 1]
+		if at_time <= b.t:
+			var span := maxf(b.t - a.t, 0.0001)
+			var f := clampf((at_time - a.t) / span, 0.0, 1.0)
+			var apos: Vector3 = a.pos
+			var bpos: Vector3 = b.pos
+			return { "pos": apos.lerp(bpos, f), "yaw": lerp_angle(a.yaw, b.yaw, f) }
+	return net_states[net_states.size() - 1]
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")

@@ -122,6 +122,26 @@ func rtt_ms() -> int:
 	return int(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
 
 
+## RTT de otro peer contra el host, en ms. Solo el host tiene esta información
+## (para los clientes devuelve su propio RTT si se pregunta por el host).
+func peer_rtt_ms(id: int) -> int:
+	if not online:
+		return 0
+	if not is_host:
+		return rtt_ms() if id == 1 or id == multiplayer.get_unique_id() else 0
+	var peer := multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if peer == null:
+		return 0
+	if peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return 0
+	if id == multiplayer.get_unique_id():
+		return 0
+	var ep := peer.get_peer(id)
+	if ep == null or not is_instance_valid(ep):
+		return 0
+	return int(ep.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME))
+
+
 func leave() -> void:
 	if multiplayer.multiplayer_peer != null:
 		multiplayer.multiplayer_peer.close()

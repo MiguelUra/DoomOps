@@ -407,7 +407,12 @@ func _server_hit(shooter: int, victim: int, amount: float, point: Vector3) -> vo
 	if from.distance_to(point) > WeaponScript.RANGE:
 		_net_reject("fuera de alcance")
 		return
-	if point.distance_to(vi.global_position + Vector3(0.0, 1.0, 0.0)) > 2.5:
+	# lag compensation: el impacto se valida contra la pose que el tirador veía
+	# (su RTT completo + la ventana de interpolación), no contra la actual.
+	var lag := clampf(Net.peer_rtt_ms(shooter) * 0.001 + PlayerScript.NET_INTERP, 0.0, 0.5)
+	var past: Dictionary = vi.sample_state(now - lag)
+	var body: Vector3 = past.pos
+	if point.distance_to(body + Vector3(0.0, 1.0, 0.0)) > 2.5:
 		_net_reject("el punto no es el cuerpo")
 		return
 	var space := get_world_3d().direct_space_state
