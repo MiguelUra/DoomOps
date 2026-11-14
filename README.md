@@ -73,7 +73,8 @@ TrenchBroom esta geometría se sustituirá sin tocar el resto del juego.
 scenes/main.tscn        escena raíz
 scripts/main.gd         bootstrap, entorno, oleadas, red y captura de pantalla
 scripts/level.gd         nivel de prueba de 4 zonas (generado por código)
-scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel 2D, modo remoto
+scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel, modo remoto
+scripts/viewmodel.gd     arma 3D facetada en primera persona (cajas + color por cara)
 scripts/weapon.gd        armas hitscan data-driven, dispersión, recarga, trazadoras
 scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos

@@ -1,6 +1,6 @@
 extends CharacterBody3D
 ## Controller del jugador: movimiento a tick fijo, cámara a refresco del monitor,
-## ADS, recoil, bob y viewmodel 2D (estética Doom).
+## ADS, recoil, bob y viewmodel 3D facetado en su propio viewport.
 ## El movimiento está aislado en _physics_process para poder reutilizarlo tal cual
 ## cuando entre el netcode.
 
@@ -14,6 +14,7 @@ signal weapon_changed(index: int)
 
 const ProcGen := preload("res://scripts/procgen.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
+const ViewmodelScript := preload("res://scripts/viewmodel.gd")
 
 # --- red
 const NET_SEND_INTERVAL := 0.05   # 20 Hz
@@ -75,13 +76,13 @@ var step_t := 0.0
 
 # viewmodel
 var vm_layer: CanvasLayer
-var gun: TextureRect
+var vm_view: SubViewport
+var vm_rect: TextureRect
+var viewmodel
 var gun_ads: TextureRect
 var flash: TextureRect
 var muzzle_light: OmniLight3D
 var flash_t := 0.0
-var gun_base := Vector2.ZERO
-var gun_size := Vector2(720, 450)
 
 
 func _ready() -> void:
@@ -116,7 +117,7 @@ func _ready() -> void:
 	head.add_child(camera)
 
 	muzzle_light = OmniLight3D.new()
-	muzzle_light.position = Vector3(0.25, -0.18, -0.8)
+	muzzle_light.position = Vector3(0.02, -0.02, -1.3)
 	muzzle_light.light_color = Color(1.0, 0.75, 0.35)
 	muzzle_light.light_energy = 0.0
 	muzzle_light.omni_range = 9.0
@@ -182,15 +183,33 @@ func _build_viewmodel() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	vm_layer.add_child(root)
 
-	gun = TextureRect.new()
-	gun.texture = ProcGen.gun_texture()
-	gun.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gun.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	gun.stretch_mode = TextureRect.STRETCH_SCALE
-	gun.size = gun_size
-	gun.pivot_offset = Vector2(470, 356)
-	gun.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(gun)
+	# El arma vive en su propio viewport, con FOV de arma: así no la deforma el
+	# gran angular del mundo ni la atraviesan las paredes cercanas.
+	vm_view = SubViewport.new()
+	vm_view.own_world_3d = true
+	vm_view.transparent_bg = true
+	vm_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vm_view.size = get_viewport().get_visible_rect().size
+	root.add_child(vm_view)
+
+	var vm_cam := Camera3D.new()
+	vm_cam.fov = 52.0
+	vm_cam.near = 0.02
+	vm_cam.far = 8.0
+	vm_cam.current = true
+	vm_view.add_child(vm_cam)
+
+	viewmodel = ViewmodelScript.new()
+	vm_cam.add_child(viewmodel)
+	viewmodel.setup(false)
+
+	vm_rect = TextureRect.new()
+	vm_rect.texture = vm_view.get_texture()
+	vm_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vm_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	vm_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	vm_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(vm_rect)
 
 	# vista de puntería: se dibuja encima y aparece al apuntar
 	gun_ads = TextureRect.new()
@@ -224,7 +243,8 @@ func _build_viewmodel() -> void:
 ## las cachea allí, así alternar ranuras no reconstruye el arte.
 func _apply_weapon_textures() -> void:
 	var smg: bool = weapon != null and weapon.data.id == "smg"
-	gun.texture = ProcGen.smg_texture() if smg else ProcGen.gun_texture()
+	if viewmodel != null:
+		viewmodel.setup(smg)
 	gun_ads.texture = ProcGen.smg_ads_texture() if smg else ProcGen.ads_texture()
 
 
@@ -244,11 +264,8 @@ func equip(i: int) -> void:
 
 func _layout_viewmodel() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	gun_size = Vector2(660, 412)
-	gun.size = gun_size
-	gun.pivot_offset = Vector2(430, 326)
-	gun_base = Vector2(vp.x - gun_size.x - 210.0, vp.y - gun_size.y + 8.0)
-	gun.position = gun_base
+	if vm_view != null:
+		vm_view.size = vp
 	gun_ads.size = Vector2(720, 540)
 	gun_ads.pivot_offset = Vector2(360, 174)
 	gun_ads.position = vp * 0.5 - Vector2(360, 174)
@@ -318,6 +335,8 @@ func _process(delta: float) -> void:
 		flash_t -= delta
 		if flash_t <= 0.0:
 			flash.visible = false
+			if viewmodel != null:
+				viewmodel.flash.visible = false
 	muzzle_light.light_energy = move_toward(muzzle_light.light_energy, 0.0, delta * 55.0)
 
 	if not alive:
@@ -377,31 +396,28 @@ func _process(delta: float) -> void:
 
 	view_kick = move_toward(view_kick, 0.0, delta * 7.0)
 
-	var vp := get_viewport().get_visible_rect().size
 	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
-	# al cambiar de arma el viewmodel baja y sube en SWITCH_TIME
-	var raise := 150.0 * (switch_t / SWITCH_TIME)
-	gun.position = gun_base + Vector2(0.0, -54.0 * ads + raise) \
-		+ bob * (1.0 - ads * 0.8) + Vector2(0.0, view_kick * 26.0)
-	gun.rotation = view_kick * 0.025 + sin(bob_time * 0.5) * 0.004
+	# bob en metros (el viewmodel 3D vive en el espacio de la cámara)
+	var bob_m := bob * 0.0013 * (1.0 - ads * 0.85)
 
-	# Al apuntar, el arma de cadera se funde con la vista a través de la óptica.
+	# Al apuntar, el arma 3D baja fuera de cuadro y entra la vista por la óptica.
 	var ads_k := clampf((ads - 0.30) / 0.45, 0.0, 1.0)
-	gun.modulate.a = 1.0 - ads_k
+	viewmodel.visible = alive and ads_k < 0.72
+	viewmodel.pose(ads_k, bob_m, view_kick, switch_t / SWITCH_TIME)
+	vm_rect.visible = viewmodel.visible
 	gun_ads.visible = ads_k > 0.002
 	gun_ads.modulate.a = ads_k
 	gun_ads.scale = Vector2.ONE * lerp(1.07, 1.0, ads_k)
 
-	# fogonazo: en la boca del cañón de cadera y en el centro de la óptica al apuntar
+	# fogonazo: sprite 3D en la boca del cañón o destello 2D en la óptica
 	var fs := randf_range(0.85, 1.15)
-	var flash_center := gun.position + gun.pivot_offset \
-		+ (Vector2(gun_size.x * 0.036, gun_size.y * 0.433) - gun.pivot_offset) * gun.scale
-	if ads_k > 0.5:
-		flash_center = vp * 0.5
-		fs *= 0.45
-	flash.position = flash_center - flash.size * 0.5 * fs
-	flash.rotation = randf_range(-0.15, 0.15)
-	flash.scale = Vector2.ONE * fs
+	if ads_k < 0.5:
+		flash.visible = false
+	else:
+		var vp := get_viewport().get_visible_rect().size
+		flash.position = vp * 0.5 - flash.size * 0.5 * fs
+		flash.rotation = randf_range(-0.15, 0.15)
+		flash.scale = Vector2.ONE * fs
 
 
 # ---------------------------------------------------------------- red
@@ -526,7 +542,13 @@ func kick_viewmodel(amount: float) -> void:
 
 
 func flash_muzzle() -> void:
-	flash.visible = true
+	if viewmodel != null:
+		viewmodel.flash.visible = true
+		viewmodel.flash.rotation.z = randf_range(-0.4, 0.4)
+		viewmodel.flash.scale = Vector3.ONE * randf_range(0.85, 1.2)
+	# el destello 2D solo se usa mirando por la óptica
+	if ads > 0.6:
+		flash.visible = true
 	flash_t = 0.045
 	muzzle_light.light_energy = 6.0
 
@@ -551,7 +573,8 @@ func take_damage(amount: float, _hit_pos: Vector3 = Vector3.ZERO) -> void:
 func _die() -> void:
 	alive = false
 	velocity = Vector3.ZERO
-	gun.visible = false
+	viewmodel.visible = false
+	vm_rect.visible = false
 	flash.visible = false
 	Sfx.play("hurt", -4.0, 0.72)
 	# la muerte la registra el host: aquí solo se avisa a la UI local
@@ -567,7 +590,8 @@ func respawn() -> void:
 	recoil = Vector2.ZERO
 	head.rotation.x = 0.0
 	rotation.y = spawn_yaw
-	gun.visible = true
+	viewmodel.visible = true
+	vm_rect.visible = true
 	switch_t = 0.0
 	for w in weapons:
 		w.reset()

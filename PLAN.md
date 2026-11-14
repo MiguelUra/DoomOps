@@ -193,19 +193,24 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   sombreado plano por shader + charcos de luz horneados + glow.
 - Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,
   chaleco, rifle y camuflaje procedural). Enemigos militares, no demonios.
-- Viewmodel nuevo: carabina tipo AR dibujada en el espacio del eje del cañón
-  (culata, guardamanos con raíles, cargador curvo, empuñadura, óptica de punto
-  rojo) con las dos manos visibles. ADS propia: vista a través de la óptica con
-  cristal translúcido y punto rojo centrado; el sprite de cadera se funde con
-  ella. Flag `--ads` para revisarla.
+- **Viewmodel 3D** (`scripts/viewmodel.gd`): carabina y SMG construidas con cajas
+  facetadas y color plano por cara (look Doom), colgadas de una cámara propia en
+  un `SubViewport` con FOV de arma (52°). Así el cañón apunta de verdad al
+  frente, la óptica de punto rojo queda sobre el cajón y la mira coincide con el
+  centro, sin deformación del gran angular del mundo ni atravesar paredes. El
+  retroceso, el bob y la subida al cambiar de arma se animan sobre la raíz 3D; el
+  fogonazo es un `Sprite3D` en la boca del cañón. ADS propia: vista a través de
+  la óptica con cristal translúcido y punto rojo centrado; el arma 3D baja fuera
+  de cuadro y entra la vista de óptica. Flag `--ads` para revisarla.
 - **Segunda arma y ala CQB**: `WeaponScript.Data` con presets (`rifle_data`,
   `smg_data`); el jugador tiene una instancia por ranura y cambia con `1`/`2`/`Q`
   (bloqueo de 0.32 s, munición independiente por arma). La MP5 dispara a 900 RPM,
   pega 18 y recarga en 1.55 s; el rifle mantiene 620 RPM/26. Vista ADS propia para
-  la SMG y arte procedural de ambos viewmodels. Zona nueva al norte del hall
+  la SMG y variante 3D del viewmodel (culata plegable, cañón corto, cargador
+  recto). Zona nueva al norte del hall
   (pasillo + sala de 16×14 con pilares, coberturas juntas y pasarela) pensada
   para combate corto. Flag `--slot=N` para arrancar con un arma, `--at=x,z` y
-  `--yaw=` para QA visual, y `--weapon-test` (22 comprobaciones) para validar
+  `--yaw=` para QA visual, y `--weapon-test` (24 comprobaciones) para validar
   ranuras, munición y presets.
 - **Rachas**: 3 bajas sin morir activan un UAV de 12 s (autoridad del host,
   `rpc_uav`). El HUD estrena radar circular orientado a la cámara con los rivales
