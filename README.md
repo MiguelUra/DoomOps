@@ -98,9 +98,13 @@ predicción ni lag compensation todavía** (eso es MP1/MP2).
 
 Qué funciona ya: alta/baja de jugadores, spawns deterministas, movimiento
 interpolado (buffer de estados con 100 ms de retraso de render), etiqueta con el
-id, daño entre jugadores (el disparo pide al dueño aplicar el daño), muerte y
-respawn, contador de jugadores con ping (RTT de ENet), marcador de bajas y
-killfeed.
+id, contador de jugadores con ping (RTT de ENet), marcador de bajas y killfeed.
+
+**Combate autoritativo en el host.** El que dispara no aplica daño: informa al
+host de "le di a JX en este punto". El host valida daño máximo, cadencia y línea
+de visión, lleva la vida de todos, y reparte salud y bajas por RPC. La
+regeneración también es del host, así que un cliente no puede curarse ni
+declararse vivo.
 
 El HUD online muestra `ONLINE · N JUGADORES · HOST|NN ms`, refrescado 4 veces
 por segundo.
@@ -125,6 +129,7 @@ Se pasan después de `--`:
 | `--ads` | Fuerza la mira (ADS) para revisar la vista por la óptica. |
 | `--move` | El jugador camina en círculos solo: sirve para probar el netcode. |
 | `--net-log` | Imprime cada segundo la posición interpolada de los remotos. |
+| `--hit-test` | Pide una baja por segundo al primer rival (prueba del daño autoritativo). |
 | `--host` | Arranca un listen server. |
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |

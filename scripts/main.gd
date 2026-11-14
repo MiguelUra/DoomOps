@@ -7,6 +7,7 @@ const LevelBuilder := preload("res://scripts/level.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/hud.gd")
+const WeaponScript := preload("res://scripts/weapon.gd")
 
 var player
 var hud
@@ -26,6 +27,9 @@ var shot_taken := false
 var demo_fire := false
 ## logs de red para depurar el netcode (--net-log)
 var net_log := false
+## prueba automática del daño autoritativo (--hit-test)
+var hit_test := false
+var hit_test_t := 0.0
 var demo_t := 0.0
 
 # --- red
@@ -77,6 +81,8 @@ func _ready() -> void:
 	if "--net-log" in OS.get_cmdline_user_args():
 		net_log = true
 		player.net_log = true
+	if "--hit-test" in OS.get_cmdline_user_args():
+		hit_test = true
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -118,6 +124,9 @@ func _spawn_local_player() -> void:
 	else:
 		player.set_spawn(offline_spawn)
 	peers[player.net_id] = player
+	if Net.is_host:
+		hp_by_id[player.net_id] = player.MAX_HEALTH
+		protect_until[player.net_id] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
 
 
 ## Spawn determinista: los mismos ids caen en el mismo punto en todos los peers.
@@ -137,6 +146,9 @@ func _spawn_remote(id: int) -> void:
 	p.set_spawn(_spawn_for(id))
 	p.face_center()
 	peers[id] = p
+	if Net.is_host:
+		hp_by_id[id] = player.MAX_HEALTH
+		protect_until[id] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
 	print("[net] jugador remoto %d" % id)
 	if hud != null:
 		hud.set_online(peers.size())
@@ -147,6 +159,9 @@ func _remove_remote(id: int) -> void:
 	if n != null:
 		n.queue_free()
 		peers.erase(id)
+	hp_by_id.erase(id)
+	protect_until.erase(id)
+	shot_at.erase(id)
 	if hud != null and Net.online:
 		hud.set_online(peers.size())
 
@@ -236,6 +251,10 @@ func _process(delta: float) -> void:
 		respawn_timer -= delta
 		if respawn_timer <= 0.0:
 			player.respawn()
+			report_respawn(player.net_id)
+
+	if Net.online and Net.is_host:
+		_host_regen(delta)
 
 	# captura para iterar arte
 	if shot_path != "" and not shot_taken:
@@ -250,6 +269,20 @@ func _process(delta: float) -> void:
 		if demo_t <= 0.0 and player.weapon.ammo > 0:
 			demo_t = 0.11
 			player.weapon._fire()
+
+	# prueba del daño autoritativo: pide una baja por segundo al primer rival
+	if hit_test and Net.online:
+		hit_test_t -= delta
+		if hit_test_t <= 0.0 and player.alive:
+			for id in peers.keys():
+				if id == player.net_id:
+					continue
+				var other = peers[id]
+				if other != null and other.alive:
+					report_hit(player.net_id, id, WeaponScript.DAMAGE,
+						other.global_position + Vector3(0.0, 1.0, 0.0))
+					hit_test_t = 1.0
+					break
 
 
 func _start_wave() -> void:
@@ -291,6 +324,8 @@ func _on_player_died() -> void:
 func register_kill(killer: int, victim: int) -> void:
 	if killer != 0:
 		scores[killer] = scores.get(killer, 0) + 1
+	if net_log:
+		print("[net] baja J%d -> J%d  (marcador %s)" % [killer, victim, str(scores)])
 	if hud != null:
 		hud.killfeed(killer, victim)
 		if killer == player.net_id:
@@ -307,6 +342,186 @@ func _update_score() -> void:
 	for id in ids:
 		parts.append("J%d %d" % [id, scores[id]])
 	hud.set_score("   ·   ".join(parts))
+
+
+# ---------------------------------------------------------------- combate online
+#
+# El host es el único que lleva la salud. El tirador solo informa "le di a JX en
+# este punto"; el host valida (daño máximo, cadencia, línea de visión) y
+# transmite la salud resultante. La muerte y el marcador también salen del host,
+# así que la víctima ya no puede decidir si muere.
+
+const HIT_COOLDOWN := 0.045      # 45 ms: por debajo del ciclo real del rifle
+const HIT_GRACE := 1.5           # margen por el retraso de interpolación
+const SPAWN_PROTECT := 2.5
+
+var hp_by_id := {}               # peer_id -> vida (solo host)
+var shot_at := {}                # peer_id -> último disparo validado
+var protect_until := {}          # peer_id -> instante en que acaba la invulnerabilidad
+var dmg_at := {}                 # peer_id -> último daño recibido (para la regen)
+var hp_sent := {}                # peer_id -> última vida transmitida (aún)
+
+
+## Punto de entrada único del daño entre jugadores.
+func report_hit(shooter: int, victim: int, amount: float, point: Vector3) -> void:
+	if not Net.online:
+		return
+	if Net.is_host:
+		_server_hit(shooter, victim, amount, point)
+	else:
+		rpc_report_hit.rpc_id(1, victim, amount, point)
+
+
+## Cliente -> host. El tirador real es el remitente del paquete, no un campo del
+## mensaje: así nadie puede atribuirse bajas ajenas.
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_report_hit(victim: int, amount: float, point: Vector3) -> void:
+	if not Net.is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = player.net_id
+	_server_hit(sender, victim, amount, point)
+
+
+func _server_hit(shooter: int, victim: int, amount: float, point: Vector3) -> void:
+	if shooter == victim:
+		return
+	var sh = peers.get(shooter)
+	var vi = peers.get(victim)
+	if sh == null or vi == null or not vi.alive:
+		return
+	var now := Time.get_ticks_msec() * 0.001
+	if now < protect_until.get(victim, 0.0):
+		return
+	if amount <= 0.0 or amount > WeaponScript.DAMAGE * WeaponScript.HEADSHOT_MULT + 0.01:
+		_net_reject("daño imposible (%.1f)" % amount)
+		return
+	if now - shot_at.get(shooter, -10.0) < HIT_COOLDOWN:
+		_net_reject("cadencia")
+		return
+	shot_at[shooter] = now
+
+	# línea de visión con margen: el host ve al tirador ~100 ms tarde
+	var from: Vector3 = sh.global_position + Vector3(0.0, 1.55, 0.0)
+	if from.distance_to(point) > WeaponScript.RANGE:
+		_net_reject("fuera de alcance")
+		return
+	if point.distance_to(vi.global_position + Vector3(0.0, 1.0, 0.0)) > 2.5:
+		_net_reject("el punto no es el cuerpo")
+		return
+	var space := get_world_3d().direct_space_state
+	var q := PhysicsRayQueryParameters3D.create(from, point, 1, [sh.get_rid(), vi.get_rid()])
+	var blocked := space.intersect_ray(q)
+	if not blocked.is_empty() and from.distance_to(blocked.position) < from.distance_to(point) - HIT_GRACE:
+		_net_reject("pared")
+		return
+
+	var hp: float = float(hp_by_id.get(victim, vi.MAX_HEALTH)) - amount
+	hp_by_id[victim] = maxf(hp, 0.0)
+	dmg_at[victim] = now
+	rpc_hp.rpc(victim, maxf(hp, 0.0))
+	hp_sent[victim] = maxf(hp, 0.0)
+	if hp <= 0.0:
+		# rpc_kill es call_local: el host también pasa por register_kill
+		rpc_kill.rpc(shooter, victim)
+	if net_log:
+		print("[net] J%d hitea a J%d  dmg=%.0f  hp=%.0f" % [shooter, victim, amount, maxf(hp, 0.0)])
+
+
+func _net_reject(why: String) -> void:
+	if net_log:
+		print("[net] golpe rechazado: ", why)
+
+
+## Host -> todos. La víctima local reproduce el daño; los remotos solo actualizan
+## el número que muestra su HUD.
+@rpc("authority", "call_local", "reliable")
+func rpc_hp(victim: int, hp: float) -> void:
+	var p = peers.get(victim)
+	if p != null:
+		p.apply_net_health(hp)
+
+
+## Host -> todos. Fija el resultado de la baja (marcador + killfeed) y marca al
+## muerto en todas las copias.
+@rpc("authority", "call_local", "reliable")
+func rpc_kill(killer: int, victim: int) -> void:
+	var p = peers.get(victim)
+	if p != null:
+		p.alive = false
+		p.health = 0.0
+		if p.net_sprite != null:
+			p.net_sprite.visible = false
+	register_kill(killer, victim)
+
+
+## La víctima avisa de que ya reapareció (su cliente manda el respawn porque el
+## movimiento es suyo). El host reabre su vida y lo anuncia al resto.
+func report_respawn(id: int) -> void:
+	if not Net.online:
+		return
+	if Net.is_host:
+		var p = peers.get(id)
+		if p != null:
+			_server_respawn(id, p.global_position)
+	else:
+		rpc_report_respawn.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func rpc_report_respawn() -> void:
+	if not Net.is_host:
+		return
+	var sender := multiplayer.get_remote_sender_id()
+	if sender == 0:
+		sender = player.net_id
+	var p = peers.get(sender)
+	if p == null:
+		return
+	_server_respawn(sender, p.global_position)
+
+
+func _server_respawn(id: int, pos: Vector3) -> void:
+	hp_by_id[id] = _max_hp()
+	hp_sent[id] = _max_hp()
+	protect_until[id] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
+	rpc_respawn.rpc(id, pos)
+
+
+## Regen autoritativa: el host sube la vida y la transmite cuando cambia el
+## entero, así el cliente no puede curarse a sí mismo.
+func _host_regen(delta: float) -> void:
+	var now := Time.get_ticks_msec() * 0.001
+	for id in hp_by_id.keys():
+		var p = peers.get(id)
+		if p == null or not p.alive:
+			continue
+		var hp: float = hp_by_id[id]
+		if hp <= 0.0 or hp >= p.MAX_HEALTH:
+			continue
+		if now - dmg_at.get(id, -100.0) < p.REGEN_DELAY:
+			continue
+		hp = minf(p.MAX_HEALTH, hp + p.REGEN_RATE * delta)
+		hp_by_id[id] = hp
+		if int(hp) != int(hp_sent.get(id, -1.0)):
+			hp_sent[id] = hp
+			rpc_hp.rpc(id, hp)
+
+
+@rpc("authority", "call_local", "reliable")
+func rpc_respawn(id: int, pos: Vector3) -> void:
+	var p = peers.get(id)
+	if p == null:
+		return
+	if p.is_local:
+		p.health = p.MAX_HEALTH
+		return
+	p.apply_net_respawn(pos)
+
+
+func _max_hp() -> float:
+	return player.MAX_HEALTH if player != null else 100.0
 
 
 func _save_shot() -> void:

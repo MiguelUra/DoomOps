@@ -123,8 +123,9 @@ func _fire() -> void:
 		if collider != null and collider.has_method("take_damage"):
 			var headshot: bool = hit.position.y > collider.global_position.y + 1.25
 			var dmg := DAMAGE * (HEADSHOT_MULT if headshot else 1.0)
-			if collider.has_method("apply_net_damage"):
-				collider.apply_net_damage(dmg, hit.position)
+			if collider.has_method("report_player_hit"):
+				# online: el daño lo decide el host, no la víctima ni el tirador
+				collider.report_player_hit(dmg, hit.position, headshot, player.net_id)
 			else:
 				collider.take_damage(dmg, hit.position)
 			hit_confirmed.emit(headshot)

@@ -44,7 +44,6 @@ var net_states: Array = []
 var net_accum := 0.0
 var net_sprite: Sprite3D
 var net_got_state := false
-var last_attacker := 0
 
 var head: Node3D
 var camera: Camera3D
@@ -288,8 +287,9 @@ func _process(delta: float) -> void:
 	camera.fov = lerp(80.0, 55.0, ads)
 	head.position.y = lerp(1.62, 1.54, ads)
 
-	# regeneración
-	if health < MAX_HEALTH and (Time.get_ticks_msec() * 0.001 - last_damage_at) > REGEN_DELAY:
+	# regeneración (online la lleva el host y llega por rpc_hp)
+	if not Net.online and health < MAX_HEALTH \
+			and (Time.get_ticks_msec() * 0.001 - last_damage_at) > REGEN_DELAY:
 		health = minf(MAX_HEALTH, health + REGEN_RATE * delta)
 		health_changed.emit(health, MAX_HEALTH)
 
@@ -358,7 +358,7 @@ func _net_send(delta: float) -> void:
 	if net_accum < NET_SEND_INTERVAL:
 		return
 	net_accum = 0.0
-	net_state.rpc(global_position, rotation.y, head.rotation.x if head else 0.0, health, alive)
+	net_state.rpc(global_position, rotation.y, head.rotation.x if head else 0.0)
 
 
 ## Interpolación con buffer: se dibuja al remoto NET_INTERP segundos en el
@@ -382,8 +382,6 @@ func _remote_tick(_delta: float) -> void:
 		yaw = lerp_angle(yaw, b.yaw, f)
 	global_position = pos
 	rotation.y = yaw
-	health = a.hp
-	alive = a.alive
 	if net_sprite != null:
 		net_sprite.visible = alive
 		net_sprite.position.y = 1.0 + sin(Time.get_ticks_msec() * 0.005) * 0.01
@@ -391,13 +389,13 @@ func _remote_tick(_delta: float) -> void:
 		net_log_t += _delta
 		if net_log_t >= 1.0:
 			net_log_t = 0.0
-			print("[net] J%d render=%s buffer=%d hp=%.0f" % [
+			print("[net] J%d render=%s buffer=%d hp=%.0f alive=%s" % [
 				net_id, str(global_position.snapped(Vector3(0.1, 0.1, 0.1))),
-				net_states.size(), health])
+				net_states.size(), health, str(alive)])
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered")
-func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: bool) -> void:
+func net_state(pos: Vector3, yaw: float, _pitch: float) -> void:
 	if is_local:
 		return
 	var now := Time.get_ticks_msec() * 0.001
@@ -407,7 +405,7 @@ func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: 
 		var lpos: Vector3 = last.pos
 		if lpos.is_equal_approx(pos) and absf(last.yaw - yaw) < 0.0005:
 			return
-	net_states.append({ "t": now, "pos": pos, "yaw": yaw, "hp": hp, "alive": alive_state })
+	net_states.append({ "t": now, "pos": pos, "yaw": yaw })
 	while net_states.size() > NET_BUFFER_MAX:
 		net_states.pop_front()
 	if not net_got_state:
@@ -419,18 +417,33 @@ func net_state(pos: Vector3, yaw: float, _pitch: float, hp: float, alive_state: 
 		rotation.y = yaw
 
 
-## El que dispara pide al dueño del jugador que aplique el daño. En MP2 esto
-## pasará por el host para que sea autoritativo; en MP0 alcanza para probar.
-@rpc("any_peer", "call_remote", "reliable")
-func net_damage(amount: float, hit_pos: Vector3 = Vector3.ZERO, attacker: int = 0) -> void:
-	if not is_local:
+## El que dispara NO aplica daño: se lo cuenta al host, que es el único que
+## lleva la salud. Aquí solo se reenvía el informe.
+func report_player_hit(amount: float, hit_pos: Vector3, _headshot: bool, shooter: int) -> void:
+	if not Net.online:
+		take_damage(amount, hit_pos)
 		return
-	last_attacker = attacker if attacker != 0 else last_attacker
-	take_damage(amount, hit_pos)
+	var m := get_parent()
+	if m != null and m.has_method("report_hit"):
+		m.report_hit(shooter, net_id, amount, hit_pos)
 
 
-func apply_net_damage(amount: float, hit_pos := Vector3.ZERO) -> void:
-	net_damage.rpc_id(net_id, amount, hit_pos, multiplayer.get_unique_id())
+## Salud autoritativa que llega del host. Solo la víctima reproduche el daño;
+## el resto de peers solo actualiza el número (y el sprite si cae a 0).
+func apply_net_health(value: float) -> void:
+	var prev := health
+	health = value
+	if is_local:
+		if value < prev:
+			last_damage_at = Time.get_ticks_msec() * 0.001
+			damaged.emit(prev - value)
+			Sfx.play("hurt", -8.0, randf_range(0.94, 1.06))
+		health_changed.emit(maxf(health, 0.0), MAX_HEALTH)
+		if health <= 0.0 and alive:
+			health = 0.0
+			_die()
+	else:
+		health_changed.emit(maxf(health, 0.0), MAX_HEALTH)
 
 
 # ---------------------------------------------------------------- combate
@@ -475,17 +488,8 @@ func _die() -> void:
 	gun.visible = false
 	flash.visible = false
 	Sfx.play("hurt", -4.0, 0.72)
-	if Net.online:
-		net_death.rpc(net_id, last_attacker)
+	# la muerte la registra el host: aquí solo se avisa a la UI local
 	died.emit()
-
-
-## La víctima avisa de su propia muerte a todos. En MP1 lo validará el host; en
-## MP0 alcanza para que el marcador y el killfeed cuadren.
-@rpc("any_peer", "call_local", "reliable")
-func net_death(victim: int, killer: int) -> void:
-	if get_parent() != null and get_parent().has_method("register_kill"):
-		get_parent().register_kill(killer, victim)
 
 
 func respawn() -> void:
@@ -499,6 +503,19 @@ func respawn() -> void:
 	rotation.y = spawn_yaw
 	gun.visible = true
 	weapon.reset()
+	health_changed.emit(health, MAX_HEALTH)
+
+
+## Respawn confirmado por el host: recoloca al remoto de golpe (sin interpolar a
+## través del salto) y lo devuelve a la vida.
+func apply_net_respawn(pos: Vector3) -> void:
+	net_states.clear()
+	global_position = pos
+	velocity = Vector3.ZERO
+	health = MAX_HEALTH
+	alive = true
+	if net_sprite != null:
+		net_sprite.visible = true
 	health_changed.emit(health, MAX_HEALTH)
 
 

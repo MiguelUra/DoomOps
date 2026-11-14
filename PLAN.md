@@ -167,6 +167,10 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
 - **MP1a**: buffer de estados con interpolación para los remotos (render 100 ms
   en el pasado, 20 Hz de envío, tope de 48 estados), ping real de ENet en el HUD
   y flags `--move`/`--net-log` para probar el netcode sin teclado.
+- **MP1b**: combate autoritativo en el host. El tirador reporta el impacto, el
+  host valida (daño máximo, cadencia, línea de visión con margen por el lag) y
+  transmite vida, muerte, respawn y regeneración. La víctima ya no decide si
+  muere. Flag `--hit-test` para probarlo sin apuntar.
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
 - Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,
