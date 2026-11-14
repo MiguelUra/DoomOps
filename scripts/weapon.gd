@@ -106,7 +106,6 @@ func _process(delta: float) -> void:
 		if reload_t <= 0.0:
 			reloading = false
 			ammo = data.mag
-			Sfx.play("reload_in", -9.0, randf_range(0.96, 1.05))
 			ammo_changed.emit(ammo, reserve)
 			reload_finished.emit()
 		return

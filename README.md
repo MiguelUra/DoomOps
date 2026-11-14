@@ -49,7 +49,10 @@ Hay dos armas y cada una guarda su munición al cambiar de ranura. El rifle
 pensada para distancias cortas. Ambas son hitscan, con dispersión que se abre al
 moverse o saltar y se cierra al apuntar. El retroceso es un patrón ascendente con
 deriva lateral aleatoria; el HUD marca impactos y cabeza. Al desenfundar hay un
-bloqueo de 0.32 s en el que no se dispara.
+bloqueo de 0.32 s en el que no se dispara. La recarga se anima en el viewmodel: el
+arma se levanta e inclina, el cargador sale y entra acompañado por la mano
+izquierda y el cerrojo se monta al final, con clics sincronizados; mientras dura
+no se puede apuntar.
 
 ---
 
@@ -74,7 +77,7 @@ scenes/main.tscn        escena raíz
 scripts/main.gd         bootstrap, entorno, oleadas, red y captura de pantalla
 scripts/level.gd         nivel de prueba de 4 zonas (generado por código)
 scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel, modo remoto
-scripts/viewmodel.gd     arma 3D facetada en primera persona (cajas + color por cara)
+scripts/viewmodel.gd     arma 3D facetada en primera persona (cajas + color por cara), recarga animada por piezas
 scripts/weapon.gd        armas hitscan data-driven, dispersión, recarga, trazadoras
 scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos
@@ -82,7 +85,7 @@ scripts/net.gd           listen server ENet, sondeo P2P y elección de host
 scripts/procgen.gd       texturas, sprites y materiales procedurales
 scripts/audio.gd         síntesis de todos los efectos de sonido (autoload `Sfx`)
 shaders/flat_level.gdshader   sombreado plano por cara del nivel
-tools/audio_test.gd      comprobación de que los 12 sonidos sintetizan bien
+tools/audio_test.gd      comprobación de que los 14 sonidos sintetizan bien
 tools/sprite_test.gd     vuelca los sprites procedurales a PNG para revisarlos
 tools/election_test.gd   casos de la elección de host (peor caso, empates, margen)
 shots/ref/               capturas de referencia del look actual
@@ -212,7 +215,9 @@ Se pasan después de `--`:
 | `--slot=N` | Empieza con el arma de la ranura N (1 = rifle, 2 = SMG). |
 | `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
 | `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
-| `--weapon-test` | Prueba automática de armas (ranuras, munición, recarga) y sale. |
+| `--weapon-test` | Prueba automática de armas (ranuras, munición, recarga y animación; 29 comprobaciones) y sale. |
+| `--reload` | Recarga el arma activa al arrancar (QA de la animación natural). |
+| `--reload-phase=0..1` | Congela la recarga en esa fase para revisar la pose en capturas. |
 | `--uav` | Activa el UAV del jugador local al arrancar (QA del radar). |
 | `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
 | `--elect-port=N` | Puerto del host elegido (por defecto 7790). |

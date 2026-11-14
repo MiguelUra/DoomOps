@@ -22,7 +22,10 @@ func _ready() -> void:
 	streams["headshot"] = _gen_headshot()
 	streams["empty"] = _gen_click(0.10, 1400.0)
 	streams["reload_out"] = _gen_click(0.12, 900.0)
-	streams["reload_in"] = _gen_click(0.14, 620.0)
+	# clics de la animación: liberar cargador, encajarlo y montar el cerrojo
+	streams["mag_out"] = _gen_click(0.09, 520.0)
+	streams["mag_in"] = _gen_click(0.11, 760.0)
+	streams["bolt"] = _gen_click(0.13, 1150.0)
 	streams["hurt"] = _gen_hurt()
 	streams["enemy_shot"] = _gen_enemy_shot()
 	streams["enemy_die"] = _gen_enemy_die()

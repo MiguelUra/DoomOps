@@ -129,6 +129,17 @@ func _ready() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--slot="):
 			player.equip(maxi(0, arg.substr(7).to_int() - 1))
+	# QA de la animación de recarga: natural o congelada en una fase
+	if "--reload" in OS.get_cmdline_user_args():
+		player.weapon.ammo = maxi(1, player.weapon.data.mag / 2)
+		player.weapon.start_reload()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--reload-phase="):
+			var rp_arg := clampf(arg.substr(15).to_float(), 0.0, 1.0)
+			player.weapon.ammo = maxi(1, player.weapon.data.mag / 2)
+			player.weapon.reloading = true
+			player.weapon.reload_t = (1.0 - rp_arg) * player.weapon.data.reload_time
+			player.weapon.set_process(false)
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -193,6 +204,20 @@ func _weapon_self_test() -> void:
 	p.weapon.ammo = 4
 	p.weapon.reset()
 	_wt(p.weapon.ammo == 32, "reset rellena la SMG (%d)" % p.weapon.ammo)
+
+	# animación de recarga: cargador, cerrojo y mano izquierda por fases
+	var vm = p.viewmodel
+	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.30)
+	_wt(vm.mag.position.y < -0.05 and vm.mag.visible, "el cargador baja al recargar")
+	_wt(vm.larm.position.y < -0.01, "la mano izquierda acompaña al cargador")
+	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.43)
+	_wt(not vm.mag.visible, "el cargador sale de cuadro para cambiarlo")
+	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.74)
+	_wt(vm.mag.visible and vm.mag.position.y > -0.02 and vm.bolt.position.z > 0.01,
+		"el cargador vuelve y el cerrojo retrocede")
+	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
+	_wt(is_equal_approx(vm.mag.position.y, 0.0) and vm.mag.visible
+		and is_equal_approx(vm.bolt.position.z, 0.0), "la pose vuelve al estado normal")
 
 	# presets: SMG más rápida, menos daño y alcance, recarga antes
 	var rifle = p.weapons[0].data

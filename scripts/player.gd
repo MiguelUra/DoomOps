@@ -355,8 +355,14 @@ func _process(delta: float) -> void:
 		if want >= 0 and want != slot:
 			equip(want)
 
+	# recarga: la anima el viewmodel y mientras dura no se puede apuntar
+	var reloading: bool = weapon != null and weapon.reloading
+	var rp := 0.0
+	if reloading and weapon.data.reload_time > 0.0:
+		rp = clampf(1.0 - weapon.reload_t / weapon.data.reload_time, 0.0, 1.0)
+
 	# ADS
-	var aim := Input.is_action_pressed("aim") or force_ads
+	var aim := (Input.is_action_pressed("aim") or force_ads) and not reloading
 	ads = move_toward(ads, 1.0 if aim else 0.0, delta * 6.5)
 	camera.fov = lerp(80.0, 55.0, ads)
 	head.position.y = lerp(1.62, 1.54, ads)
@@ -403,7 +409,7 @@ func _process(delta: float) -> void:
 	# Al apuntar, el arma 3D baja fuera de cuadro y entra la vista por la óptica.
 	var ads_k := clampf((ads - 0.30) / 0.45, 0.0, 1.0)
 	viewmodel.visible = alive and ads_k < 0.72
-	viewmodel.pose(ads_k, bob_m, view_kick, switch_t / SWITCH_TIME)
+	viewmodel.pose(ads_k, bob_m, view_kick, switch_t / SWITCH_TIME, reloading, rp)
 	vm_rect.visible = viewmodel.visible
 	gun_ads.visible = ads_k > 0.002
 	gun_ads.modulate.a = ads_k

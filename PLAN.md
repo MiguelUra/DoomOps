@@ -166,8 +166,9 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   hitscan con ADS/recoil/recarga, enemigo billboard con LOS y strafe, HUD con
   hitmarker, loop de oleadas.
 - Sonido 100% procedural: disparo, disparo lejano, impacto, cabeza, click de
-  cargador vacío, recarga (salida/entrada), daño, disparo enemigo (carabina),
-  muerte enemiga (quejido + golpe), pasos. Autoload `Sfx` (`scripts/audio.gd`).
+  cargador vacío, recarga (salida, cargador fuera/dentro y cerrojo), daño,
+  disparo enemigo (carabina), muerte enemiga (quejido + golpe), pasos. Autoload
+  `Sfx` (`scripts/audio.gd`).
 - **MP0 funcionando**: listen server ENet, alta/baja de jugadores, spawns
   deterministas, sync de transformada a 20 Hz, sprite de jugador remoto, daño
   por RPC al dueño, muerte/respawn y contador de jugadores en el HUD.
@@ -202,6 +203,12 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   fogonazo es un `Sprite3D` en la boca del cañón. ADS propia: vista a través de
   la óptica con cristal translúcido y punto rojo centrado; el arma 3D baja fuera
   de cuadro y entra la vista de óptica. Flag `--ads` para revisarla.
+- **Recarga animada**: el viewmodel se parte en mallas independientes (cuerpo,
+  cargador, cerrojo y brazo izquierdo). Durante la recarga el arma se levanta y
+  se inclina para enseñar la boca del cargador, el cargador cae y el nuevo entra
+  con la mano izquierda, y el cerrojo se monta al final (fases 0.40/0.66/0.68–0.80
+  del progreso, con clics `mag_out`/`mag_in`/`bolt`). Mientras dura no se puede
+  apuntar. QA: `--reload` (natural) y `--reload-phase=0..1` (pose congelada).
 - **Segunda arma y ala CQB**: `WeaponScript.Data` con presets (`rifle_data`,
   `smg_data`); el jugador tiene una instancia por ranura y cambia con `1`/`2`/`Q`
   (bloqueo de 0.32 s, munición independiente por arma). La MP5 dispara a 900 RPM,
@@ -210,8 +217,8 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   recto). Zona nueva al norte del hall
   (pasillo + sala de 16×14 con pilares, coberturas juntas y pasarela) pensada
   para combate corto. Flag `--slot=N` para arrancar con un arma, `--at=x,z` y
-  `--yaw=` para QA visual, y `--weapon-test` (24 comprobaciones) para validar
-  ranuras, munición y presets.
+  `--yaw=` para QA visual, y `--weapon-test` (29 comprobaciones) para validar
+  ranuras, munición, presets y fases de la recarga.
 - **Rachas**: 3 bajas sin morir activan un UAV de 12 s (autoridad del host,
   `rpc_uav`). El HUD estrena radar circular orientado a la cámara con los rivales
   vivos a menos de 45 m, barrido animado y parpadeo en los últimos 3 s. La racha
