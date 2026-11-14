@@ -245,227 +245,410 @@ static func metal_texture() -> ImageTexture:
 
 # ---------------------------------------------------------------- sprites
 
-## Placeholder del jugador remoto: soldado con casco y rifle, misma resolución
-## y paleta que los enemigos para que el mundo se lea coherente.
+const SPRITE_W := 96
+const SPRITE_H := 128
+
+## Soldado aliado (jugador remoto).
 static func marine_texture() -> ImageTexture:
-	var img := Image.create_empty(48, 64, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
-	var outline := Color(0.03, 0.04, 0.05, 1.0)
-	var suit := Color(0.20, 0.25, 0.24, 1.0)
-	var suit_hi := Color(0.32, 0.39, 0.36, 1.0)
-	var suit_lo := Color(0.10, 0.13, 0.13, 1.0)
-	var vest := Color(0.26, 0.29, 0.21, 1.0)
-	var helm := Color(0.30, 0.34, 0.30, 1.0)
-	var helm_hi := Color(0.45, 0.50, 0.44, 1.0)
-	var visor := Color(0.35, 0.75, 0.95, 1.0)
-	var gun := Color(0.13, 0.14, 0.16, 1.0)
-	var gun_hi := Color(0.28, 0.30, 0.33, 1.0)
-	var skin := Color(0.62, 0.45, 0.32, 1.0)
-
-	# --- silueta
-	_ellipse(img, 24, 42, 12, 14, outline)
-	_ellipse(img, 24, 18, 8, 9, outline)
-	_line(img, 14, 36, 10, 50, 6, outline)
-	_line(img, 34, 36, 38, 50, 6, outline)
-	_line(img, 19, 54, 18, 63, 7, outline)
-	_line(img, 29, 54, 30, 63, 7, outline)
-
-	# --- torso y chaleco
-	_ellipse(img, 24, 42, 10, 12, suit)
-	_rect(img, 21, 24, 6, 8, suit_lo)
-	_rect(img, 22, 24, 4, 6, skin)
-	_rect(img, 15, 33, 18, 6, suit_hi)
-	_rect(img, 16, 39, 16, 10, vest)
-	_rect(img, 16, 39, 16, 2, Color(0.36, 0.40, 0.25))
-	_rect(img, 18, 43, 4, 4, Color(0.20, 0.22, 0.16))
-	_rect(img, 26, 43, 4, 4, Color(0.20, 0.22, 0.16))
-	_rect(img, 22, 52, 4, 5, suit_lo)
-
-	# --- casco y visor
-	_ellipse(img, 24, 17, 8, 8, helm)
-	_ellipse(img, 24, 14, 7, 5, helm_hi)
-	_rect(img, 17, 17, 14, 5, Color(0.05, 0.07, 0.09))
-	_rect(img, 18, 18, 5, 3, visor)
-	_rect(img, 24, 18, 4, 3, Color(0.18, 0.45, 0.60))
-	_rect(img, 21, 23, 6, 3, skin)
-	_rect(img, 22, 25, 4, 1, Color(0.40, 0.28, 0.21))
-
-	# --- brazos
-	_line(img, 14, 36, 10, 49, 4, suit)
-	_line(img, 10, 49, 12, 54, 3, skin)
-	_line(img, 34, 36, 38, 47, 4, suit)
-	_line(img, 38, 47, 36, 52, 3, skin)
-
-	# --- rifle cruzado
-	_line(img, 8, 47, 40, 41, 4, gun)
-	_line(img, 8, 45, 40, 39, 1, gun_hi)
-	_rect(img, 30, 38, 7, 6, gun)
-	_rect(img, 20, 46, 6, 6, gun)
-	_rect(img, 37, 40, 4, 2, gun_hi)
-
-	# --- piernas y botas
-	_line(img, 19, 54, 18, 62, 5, suit)
-	_line(img, 29, 54, 30, 62, 5, suit)
-	_rect(img, 15, 61, 6, 3, outline)
-	_rect(img, 28, 61, 6, 3, outline)
-	_rect(img, 16, 61, 4, 2, suit_lo)
-	_rect(img, 29, 61, 4, 2, suit_lo)
-
+	var img := _soldier_image(false)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
-static func imp_texture() -> ImageTexture:
-	var img := Image.create_empty(48, 64, false, Image.FORMAT_RGBA8)
+## Soldado enemigo: mismo esqueleto de dibujo que el aliado, paleta desértica
+## y parche rojo en el hombro para distinguirlo de un vistazo.
+static func enemy_texture() -> ImageTexture:
+	var img := _soldier_image(true)
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)
+
+
+## Silueta de soldado a 96x128 (el doble que los antiguos 48x64 para que el
+## texel sea más pequeño en pantalla sin perder el look 2.5D).
+## Origen de coordenadas: arriba-izquierda, botas apoyadas en y≈126.
+static func _soldier_image(hostile: bool) -> Image:
+	var img := Image.create_empty(SPRITE_W, SPRITE_H, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var outline := Color(0.04, 0.02, 0.02, 1.0)
-	var skin := Color(0.68, 0.20, 0.11, 1.0)
-	var skin_hi := Color(0.95, 0.36, 0.15, 1.0)
-	var skin_lo := Color(0.38, 0.09, 0.06, 1.0)
-	var bone := Color(0.78, 0.72, 0.56, 1.0)
-	var eye := Color(1.0, 0.78, 0.15, 1.0)
-	var dark := Color(0.06, 0.02, 0.02, 1.0)
+
+	var outline := Color(0.02, 0.025, 0.03, 1.0)
+	var uni := Color(0.30, 0.26, 0.18, 1.0) if hostile else Color(0.20, 0.24, 0.27, 1.0)
+	var uni_hi := Color(0.42, 0.37, 0.25, 1.0) if hostile else Color(0.31, 0.37, 0.41, 1.0)
+	var uni_lo := Color(0.18, 0.15, 0.10, 1.0) if hostile else Color(0.12, 0.15, 0.17, 1.0)
+	var vest := Color(0.21, 0.19, 0.14, 1.0) if hostile else Color(0.16, 0.19, 0.21, 1.0)
+	var vest_hi := Color(0.29, 0.26, 0.19, 1.0) if hostile else Color(0.23, 0.27, 0.30, 1.0)
+	var helm := Color(0.27, 0.25, 0.18, 1.0) if hostile else Color(0.23, 0.28, 0.31, 1.0)
+	var helm_hi := Color(0.40, 0.37, 0.27, 1.0) if hostile else Color(0.35, 0.41, 0.45, 1.0)
+	var lens := Color(0.88, 0.44, 0.10, 1.0) if hostile else Color(0.36, 0.78, 0.95, 1.0)
+	var lens_hi := Color(1.0, 0.72, 0.30, 1.0) if hostile else Color(0.75, 0.95, 1.0, 1.0)
+	var skin := Color(0.56, 0.41, 0.29, 1.0) if hostile else Color(0.64, 0.47, 0.34, 1.0)
+	var mask := Color(0.11, 0.10, 0.08, 1.0) if hostile else Color(0.10, 0.12, 0.14, 1.0)
+	var patch := Color(0.46, 0.09, 0.07, 1.0) if hostile else Color(0.10, 0.28, 0.55, 1.0)
+	var gun := Color(0.09, 0.10, 0.11, 1.0)
+	var gun_hi := Color(0.31, 0.32, 0.34, 1.0)
+	var boot := Color(0.07, 0.07, 0.07, 1.0)
+	var glove := Color(0.17, 0.17, 0.16, 1.0)
 
 	# --- silueta / contorno
-	_ellipse(img, 24, 40, 13, 15, outline)
-	_ellipse(img, 24, 19, 10, 9, outline)
-	_line(img, 18, 14, 12, 3, 5, outline)
-	_line(img, 30, 14, 36, 3, 5, outline)
-	_line(img, 14, 34, 7, 48, 6, outline)
-	_line(img, 34, 34, 41, 48, 6, outline)
-	_line(img, 19, 52, 17, 63, 7, outline)
-	_line(img, 29, 52, 31, 63, 7, outline)
+	_rect(img, 41, 42, 14, 12, outline)           # cuello
+	_ellipse(img, 48, 31, 20, 20, outline)        # cabeza + casco
+	_ellipse(img, 48, 60, 27, 15, outline)        # hombros
+	_rect(img, 22, 58, 52, 30, outline)           # torso
+	_line(img, 30, 61, 23, 78, 13, outline)       # brazo izq
+	_line(img, 23, 78, 31, 88, 12, outline)
+	_line(img, 66, 61, 73, 78, 13, outline)       # brazo der
+	_line(img, 73, 78, 65, 73, 12, outline)
+	_rect(img, 28, 86, 18, 32, outline)           # pierna izq
+	_rect(img, 50, 86, 18, 32, outline)           # pierna der
+	_rect(img, 24, 116, 22, 10, outline)          # bota izq
+	_rect(img, 50, 116, 22, 10, outline)          # bota der
 
-	# --- cuerpo
-	_ellipse(img, 24, 40, 11, 13, skin)
-	_ellipse(img, 24, 44, 8, 8, skin_hi)
-	_ellipse(img, 20, 47, 5, 6, skin_lo)
-	_ellipse(img, 24, 36, 7, 5, skin_hi)
+	# --- piernas
+	_rect(img, 30, 88, 14, 30, uni)
+	_rect(img, 52, 88, 14, 30, uni)
+	_rect(img, 30, 100, 14, 18, uni_lo)           # sombra bajo la rodilla
+	_rect(img, 52, 100, 14, 18, uni_lo)
+	_rect(img, 31, 88, 5, 30, uni_hi)             # luz lateral
+	_rect(img, 53, 88, 5, 30, uni_hi)
+	_rect(img, 31, 98, 12, 5, vest)               # rodilleras
+	_rect(img, 53, 98, 12, 5, vest)
+	_rect(img, 31, 98, 12, 1, vest_hi)
+	_rect(img, 53, 98, 12, 1, vest_hi)
+
+	# --- botas (separadas y con brillo en la caña para que no sean un bloque)
+	_rect(img, 27, 118, 18, 8, boot)
+	_rect(img, 51, 118, 18, 8, boot)
+	_rect(img, 27, 118, 18, 3, Color(0.15, 0.14, 0.13, 1.0))
+	_rect(img, 51, 118, 18, 3, Color(0.15, 0.14, 0.13, 1.0))
+	_rect(img, 28, 119, 4, 2, Color(0.24, 0.22, 0.19, 1.0))
+	_rect(img, 52, 119, 4, 2, Color(0.24, 0.22, 0.19, 1.0))
+	_rect(img, 27, 124, 18, 2, Color(0.03, 0.03, 0.03, 1.0))
+	_rect(img, 51, 124, 18, 2, Color(0.03, 0.03, 0.03, 1.0))
+
+	# --- torso y chaleco
+	_rect(img, 24, 58, 48, 30, uni)
+	_ellipse(img, 48, 61, 26, 11, uni)
+	_rect(img, 26, 84, 44, 5, uni_lo)             # cinturón
+	_rect(img, 44, 84, 8, 5, vest_hi)             # hebilla
+	_rect(img, 27, 60, 42, 22, vest)
+	_rect(img, 27, 60, 42, 2, vest_hi)
+	_rect(img, 34, 60, 2, 22, uni_lo)             # tirantes
+	_rect(img, 60, 60, 2, 22, uni_lo)
+	_rect(img, 30, 72, 13, 10, vest_hi)           # portacargadores
+	_rect(img, 46, 72, 13, 10, vest_hi)
+	_rect(img, 31, 73, 11, 8, vest)
+	_rect(img, 47, 73, 11, 8, vest)
+
+	# flancos en sombra: redondean la silueta sin estrechar el volumen
+	_rect(img, 24, 58, 5, 30, uni_lo)
+	_rect(img, 67, 58, 5, 30, uni_lo)
 
 	# --- cabeza
-	_ellipse(img, 24, 19, 8, 7, skin)
-	_ellipse(img, 24, 16, 6, 4, skin_hi)
-	# cuernos
-	_line(img, 18, 13, 12, 3, 3, bone)
-	_line(img, 30, 13, 36, 3, 3, bone)
-	_line(img, 12, 4, 10, 1, 2, bone)
-	_line(img, 36, 4, 38, 1, 2, bone)
-	# ojos
-	_rect(img, 19, 17, 3, 3, dark)
-	_rect(img, 26, 17, 3, 3, dark)
-	_rect(img, 20, 18, 2, 2, eye)
-	_rect(img, 27, 18, 2, 2, eye)
-	# boca y dientes
-	_rect(img, 19, 23, 10, 3, dark)
-	_rect(img, 20, 23, 1, 2, bone)
-	_rect(img, 23, 23, 1, 2, bone)
-	_rect(img, 26, 23, 1, 2, bone)
-	# ceño
-	_line(img, 18, 15, 22, 16, 1, skin_lo)
-	_line(img, 30, 15, 26, 16, 1, skin_lo)
+	_ellipse(img, 48, 33, 12, 13, skin)
+	_ellipse(img, 48, 42, 9, 6, mask)             # braga / máscara
+	_rect(img, 40, 40, 16, 7, mask)
+	_rect(img, 37, 43, 3, 3, skin.darkened(0.25))  # mandíbula
+	_rect(img, 56, 43, 3, 3, skin.darkened(0.25))
+	_line(img, 39, 34, 44, 47, 1, mask)           # correa del mentón
+	_line(img, 57, 34, 52, 47, 1, mask)
 
-	# --- brazos y garras
-	_line(img, 14, 34, 7, 47, 4, skin)
-	_line(img, 34, 34, 41, 47, 4, skin)
-	_line(img, 7, 47, 4, 53, 2, bone)
-	_line(img, 7, 47, 8, 54, 2, bone)
-	_line(img, 7, 47, 11, 52, 2, bone)
-	_line(img, 41, 47, 44, 53, 2, bone)
-	_line(img, 41, 47, 40, 54, 2, bone)
-	_line(img, 41, 47, 37, 52, 2, bone)
+	# --- casco
+	_ellipse(img, 48, 22, 17, 13, helm)
+	_ellipse(img, 48, 17, 14, 8, helm_hi)
+	_line(img, 34, 27, 36, 18, 1, helm_hi)
+	_rect(img, 30, 31, 36, 4, helm)               # ala
+	_rect(img, 30, 34, 36, 2, uni_lo)
 
-	# --- piernas y pies
-	_line(img, 19, 52, 17, 62, 5, skin)
-	_line(img, 29, 52, 31, 62, 5, skin)
-	_rect(img, 14, 61, 5, 2, dark)
-	_rect(img, 29, 61, 5, 2, dark)
+	# --- gafas
+	_rect(img, 34, 34, 28, 8, Color(0.04, 0.05, 0.06, 1.0))
+	_rect(img, 36, 35, 10, 5, lens)
+	_rect(img, 50, 35, 10, 5, lens)
+	_rect(img, 37, 36, 4, 2, lens_hi)
+	_rect(img, 51, 36, 4, 2, lens_hi)
+	_rect(img, 34, 36, 2, 4, Color(0.10, 0.11, 0.12, 1.0))
 
-	# --- cicatrices / venas
-	_line(img, 16, 30, 20, 38, 1, skin_lo)
-	_line(img, 31, 32, 28, 40, 1, skin_lo)
-	_line(img, 24, 45, 24, 50, 1, skin_lo)
+	# --- brazos
+	_line(img, 30, 61, 23, 78, 11, uni)
+	_line(img, 23, 78, 31, 88, 10, uni)
+	_line(img, 66, 61, 73, 78, 11, uni)
+	_line(img, 73, 78, 65, 73, 10, uni)
+	_line(img, 35, 60, 27, 79, 1, uni_lo.darkened(0.35))   # sombra del brazo
+	_line(img, 61, 60, 69, 79, 1, uni_lo.darkened(0.35))
+	_line(img, 30, 63, 25, 76, 2, uni_hi)
+	_line(img, 66, 63, 71, 76, 2, uni_hi)
+	_rect(img, 70, 59, 6, 5, patch)               # brazalete de unidad
+	_rect(img, 71, 60, 4, 3, patch.lightened(0.18))
+
+	# --- rifle cruzado al pecho
+	_rect(img, 22, 87, 11, 9, gun)                # culata
+	_rect(img, 23, 87, 9, 1, gun_hi)
+	_line(img, 28, 89, 64, 76, 6, gun)            # cuerpo
+	_line(img, 64, 76, 88, 66, 3, gun)            # cañón
+	_line(img, 30, 87, 62, 75, 1, gun_hi)         # brillo
+	_rect(img, 48, 78, 8, 11, gun)                # cargador
+	_rect(img, 49, 79, 6, 9, gun_hi.darkened(0.45))
+	_rect(img, 60, 71, 8, 5, gun)                 # guardamanos
+	_rect(img, 61, 72, 6, 1, gun_hi)
+	_rect(img, 84, 65, 5, 2, gun_hi)              # bocacha
+	_rect(img, 33, 85, 9, 3, gun)                 # empuñadura
+
+	# --- guantes sobre el arma
+	_ellipse(img, 37, 86, 6, 5, glove)
+	_ellipse(img, 65, 74, 6, 5, glove)
+	_rect(img, 35, 83, 4, 2, Color(0.28, 0.27, 0.26, 1.0))
+	_rect(img, 63, 71, 4, 2, Color(0.28, 0.27, 0.26, 1.0))
+
+	# --- camuflaje (manchas opacas, sin alpha para no abrir agujeros al sprite)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5EED if hostile else 0xF22D
+	var camo_hi := uni_hi if hostile else uni_hi.darkened(0.35)
+	_camo(img, 30, 88, 15, 26, uni_lo, camo_hi, rng, 5)
+	_camo(img, 51, 88, 15, 26, camo_hi, uni_lo, rng, 5)
+	_camo(img, 24, 58, 14, 18, camo_hi, uni_lo, rng, 3)
+	_camo(img, 58, 58, 14, 18, uni_lo, camo_hi, rng, 3)
+
+	return img
+
+
+## Vista de puntería: se mira a través de la óptica de punto rojo. El cristal
+## va translúcido para no tapar al objetivo y el punto rojo queda en el centro
+## de la pantalla, sustituyendo al crosshair.
+static func ads_texture() -> ImageTexture:
+	var img := Image.create_empty(480, 360, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+
+	var metal := Color(0.18, 0.19, 0.21, 1.0)
+	var metal_hi := Color(0.34, 0.35, 0.38, 1.0)
+	var metal_lo := Color(0.075, 0.08, 0.09, 1.0)
+	var sleeve := Color(0.255, 0.275, 0.235, 1.0)
+	var sleeve_hi := Color(0.325, 0.345, 0.30, 1.0)
+	var sleeve_lo := Color(0.145, 0.165, 0.13, 1.0)
+	var glove := Color(0.28, 0.24, 0.19, 1.0)
+	var glove_hi := Color(0.40, 0.35, 0.28, 1.0)
+	var glove_lo := Color(0.16, 0.14, 0.11, 1.0)
+	var cx := 240
+	var cy := 116
+
+	# --- culata y cuerpo (abajo a la derecha, detrás de todo)
+	_line(img, 336, 296, 476, 352, 62, metal_lo)
+	_line(img, 344, 292, 474, 344, 40, Color(0.10, 0.11, 0.12, 1.0))
+	_rect(img, 300, 232, 34, 70, metal_lo)
+
+	# --- mangas
+	_line(img, 4, 360, 152, 308, 70, sleeve)
+	_line(img, 20, 362, 148, 310, 44, sleeve_lo)
+	_line(img, 34, 342, 146, 306, 12, sleeve_hi)
+	_line(img, 478, 360, 356, 306, 64, sleeve)
+	_line(img, 470, 358, 352, 306, 40, sleeve_lo)
+	_line(img, 448, 336, 350, 302, 12, sleeve_hi)
+
+	# --- receptor bajo la óptica
+	_rect(img, 150, 224, 190, 76, metal)
+	_rect(img, 154, 226, 182, 3, metal_hi)
+	_rect(img, 150, 282, 190, 18, Color(0.11, 0.12, 0.13, 1.0))
+	_rect(img, 264, 242, 44, 14, metal_lo)          # ventana de expulsión
+	_rect(img, 266, 244, 40, 4, metal_hi)
+	_rect(img, 300, 230, 26, 10, metal_lo)          # manivela de carga
+	_rect(img, 196, 202, 84, 24, metal_lo)          # montura
+	_rect(img, 204, 200, 68, 5, metal_hi)
+
+	# --- mano de apoyo (izquierda) y mano del gatillo (derecha)
+	_ellipse(img, 168, 304, 34, 28, glove)
+	_ellipse(img, 168, 298, 26, 13, glove_hi)
+	for i in range(4):
+		var lx: int = 146 + i * 13
+		_rect(img, lx, 270, 10, 30, glove)
+		_rect(img, lx, 270, 10, 3, glove_hi)
+		_ellipse(img, lx + 5, 270, 5, 4, glove)
+		_ellipse(img, lx + 5, 270, 4, 3, glove_hi)
+		_rect(img, lx, 296, 10, 3, glove_lo)
+	_line(img, 124, 330, 152, 314, 16, sleeve_lo)      # puño de la manga
+
+	_ellipse(img, 322, 300, 34, 28, glove)
+	_ellipse(img, 322, 294, 26, 13, glove_hi)
+	for i in range(4):
+		var rx: int = 300 + i * 13
+		_rect(img, rx, 266, 10, 30, glove)
+		_rect(img, rx, 266, 10, 3, glove_hi)
+		_ellipse(img, rx + 5, 266, 5, 4, glove)
+		_ellipse(img, rx + 5, 266, 4, 3, glove_hi)
+		_rect(img, rx, 292, 10, 3, glove_lo)
+	_line(img, 344, 326, 318, 310, 16, sleeve_lo)
+
+	# --- anillo de la óptica
+	_ellipse(img, cx, cy, 100, 100, metal_lo)
+	_ellipse(img, cx, cy, 95, 95, metal)
+	_ellipse(img, cx, cy, 91, 91, metal_hi)
+	_ellipse(img, cx, cy, 87, 87, metal_lo)
+	_ellipse(img, cx, cy, 82, 82, Color(0.045, 0.05, 0.06, 1.0))
+	for sx in [-62, 62]:
+		for sy in [-62, 62]:
+			_ellipse(img, cx + sx, cy + sy, 4, 4, metal_hi)
+	_rect(img, cx + 70, cy - 12, 14, 26, metal_lo)   # torreta
+	_rect(img, cx + 70, cy - 12, 14, 4, metal_hi)
+
+	# --- cristal translúcido: viñeta y reflejo tenue
+	_ellipse(img, cx, cy, 78, 78, Color(0.20, 0.50, 0.64, 0.13))
+	_ellipse(img, cx, cy, 68, 68, Color(0.16, 0.42, 0.56, 0.05))
+	_line(img, cx - 40, cy - 30, cx - 14, cy - 44, 5, Color(1.0, 1.0, 1.0, 0.09))
+	_line(img, cx - 48, cy - 12, cx - 34, cy - 24, 3, Color(1.0, 1.0, 1.0, 0.07))
+
+	# --- punto rojo
+	_ellipse(img, cx, cy, 7, 7, Color(1.0, 0.16, 0.08, 0.16))
+	_ellipse(img, cx, cy, 4, 4, Color(1.0, 0.14, 0.07, 0.5))
+	_ellipse(img, cx, cy, 2, 2, Color(1.0, 0.42, 0.26, 1.0))
 
 	return ImageTexture.create_from_image(img)
 
 
+## Arma en primera persona: carabina tipo AR con culata telescópica, óptica de
+## punto rojo, cargador curvo, empuñadura inclinada y las dos manos sujetándola.
+## Se dibuja en un espacio propio: t = avance sobre el eje del cañón,
+## off = desvío perpendicular (positivo hacia abajo). Así las piezas salen
+## alineadas sobre la misma diagonal sin pelear con rectángulos sueltos.
 static func gun_texture() -> ImageTexture:
-	var img := Image.create_empty(192, 120, false, Image.FORMAT_RGBA8)
+	var img := Image.create_empty(384, 240, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
-	var dark := Color(0.06, 0.065, 0.075, 1.0)
-	var metal := Color(0.20, 0.21, 0.24, 1.0)
-	var metal_hi := Color(0.38, 0.39, 0.42, 1.0)
-	var metal_lo := Color(0.10, 0.10, 0.12, 1.0)
-	var wood := Color(0.32, 0.19, 0.10, 1.0)
-	var wood_hi := Color(0.48, 0.31, 0.16, 1.0)
-	var glove := Color(0.10, 0.09, 0.09, 1.0)
-	var knuckle := Color(0.22, 0.20, 0.19, 1.0)
 
-	# contorno general
-	_line(img, 10, 42, 74, 34, 15, dark)
-	_rect(img, 66, 28, 74, 30, dark)
-	_rect(img, 55, 30, 30, 22, dark)
-	_rect(img, 92, 56, 22, 38, dark)
-	_rect(img, 118, 54, 20, 34, dark)
-	_line(img, 132, 30, 190, 38, 36, dark)
+	var metal := Color(0.165, 0.175, 0.195, 1.0)
+	var metal_hi := Color(0.34, 0.35, 0.38, 1.0)
+	var metal_lo := Color(0.085, 0.09, 0.10, 1.0)
+	var poly := Color(0.155, 0.165, 0.155, 1.0)
+	var poly_hi := Color(0.245, 0.255, 0.245, 1.0)
+	var poly_lo := Color(0.075, 0.08, 0.075, 1.0)
+	var glove := Color(0.28, 0.24, 0.19, 1.0)
+	var glove_hi := Color(0.40, 0.35, 0.28, 1.0)
+	var glove_lo := Color(0.16, 0.14, 0.11, 1.0)
+	var sleeve := Color(0.255, 0.275, 0.235, 1.0)
+	var sleeve_hi := Color(0.335, 0.355, 0.305, 1.0)
+	var sleeve_lo := Color(0.145, 0.165, 0.13, 1.0)
+	var lens := Color(0.10, 0.28, 0.36, 1.0)
+	var dot := Color(1.0, 0.16, 0.10, 1.0)
 
-	# cañón
-	_line(img, 12, 42, 74, 34, 10, metal)
-	_line(img, 12, 38, 74, 31, 3, metal_hi)
-	_line(img, 12, 46, 74, 39, 2, metal_lo)
-	_rect(img, 4, 36, 12, 12, metal)
-	_rect(img, 3, 35, 4, 3, metal_hi)
-	# punto de mira
-	_rect(img, 44, 22, 7, 10, metal_lo)
-	_rect(img, 44, 21, 7, 2, metal_hi)
+	var org := Vector2(14.0, 104.0)
+	var d := Vector2(1.0, 0.205).normalized()
+	var n := Vector2(-d.y, d.x)
 
-	# guardamanos de madera
-	_rect(img, 58, 32, 24, 18, wood)
-	_rect(img, 58, 32, 24, 3, wood_hi)
-	_rect(img, 58, 47, 24, 3, Color(0.18, 0.10, 0.05))
-	for g in range(4):
-		_rect(img, 61 + g * 5, 36, 2, 10, Color(0.24, 0.14, 0.07))
+	# ---------------- mangas (detrás del arma)
+	_line(img, 6, 252, 104, 160, 58, sleeve)
+	_line(img, 12, 256, 100, 164, 42, sleeve_lo)
+	_line(img, 44, 242, 102, 164, 10, sleeve_hi)
+	_line(img, 414, 254, 248, 196, 56, sleeve)
+	_line(img, 406, 250, 246, 194, 38, sleeve_lo)
+	_line(img, 382, 238, 248, 190, 10, sleeve_hi)
 
-	# receptor
-	_rect(img, 66, 28, 72, 30, metal)
-	_rect(img, 66, 28, 72, 3, metal_hi)
-	_rect(img, 66, 55, 72, 3, metal_lo)
-	_rect(img, 80, 34, 30, 4, metal_lo)
-	# marcas y remaches
-	_rect(img, 118, 33, 3, 3, metal_hi)
-	_rect(img, 128, 33, 3, 3, metal_hi)
-	_rect(img, 96, 40, 18, 2, Color(0.5, 0.45, 0.2))
+	# ---------------- culata telescópica
+	_gun_poly(img, org, d, n, 232, 330, -6, 12, poly_lo)      # tubo
+	_gun_poly(img, org, d, n, 268, 324, -12, 22, poly)        # cuerpo
+	_gun_poly(img, org, d, n, 270, 322, -12, -8, poly_hi)     # lomo
+	_gun_poly(img, org, d, n, 316, 334, -14, 28, poly_lo)     # culatín
+	_gun_poly(img, org, d, n, 320, 330, -11, 24, poly)        # cara del culatín
+	_gun_poly(img, org, d, n, 322, 328, -9, 22, poly_hi)
+	_gun_poly(img, org, d, n, 274, 310, 22, 26, poly_lo)
 
-	# cargador curvo
-	_rect(img, 92, 56, 22, 34, metal_lo)
-	_rect(img, 92, 56, 22, 3, metal)
-	_rect(img, 96, 62, 14, 3, metal)
-	_rect(img, 100, 70, 10, 3, metal)
-	_rect(img, 104, 78, 6, 3, metal)
+	# ---------------- cañón y boca de fuego
+	_gun_poly(img, org, d, n, 0, 160, -4, 6, metal_lo)
+	_gun_poly(img, org, d, n, 0, 18, -8, 8, metal)            # freno de boca
+	_gun_poly(img, org, d, n, 3, 6, -8, 8, metal_lo)          # ranuras
+	_gun_poly(img, org, d, n, 10, 13, -8, 8, metal_lo)
+	_gun_poly(img, org, d, n, 13, 18, -6, -4, metal_hi)
+	_gun_poly(img, org, d, n, 0, 160, -4, -3, metal_hi)       # brillo del cañón
 
-	# empuñadura
-	_rect(img, 118, 54, 20, 34, dark)
-	_rect(img, 118, 54, 3, 34, metal_lo)
-	_rect(img, 122, 58, 12, 26, Color(0.14, 0.13, 0.12))
+	# ---------------- bloque de gases y punto de mira
+	_gun_poly(img, org, d, n, 34, 52, -13, 9, metal)
+	_gun_poly(img, org, d, n, 34, 52, -13, -11, metal_hi)
+	_gun_poly(img, org, d, n, 38, 48, -26, -13, metal_lo)
+	_gun_poly(img, org, d, n, 41, 45, -31, -26, metal_hi)
+	_gun_poly(img, org, d, n, 36, 50, 9, 12, metal_lo)
 
-	# culata
-	_line(img, 132, 30, 190, 38, 36, wood)
-	_line(img, 132, 30, 190, 36, 4, wood_hi)
-	_line(img, 132, 64, 190, 70, 4, Color(0.20, 0.11, 0.05))
+	# ---------------- guardamanos con raíles
+	_gun_poly(img, org, d, n, 56, 150, -11, 14, poly)
+	_gun_poly(img, org, d, n, 56, 150, -11, -9, poly_hi)
+	_gun_poly(img, org, d, n, 58, 148, 12, 16, poly_lo)
+	_gun_poly(img, org, d, n, 56, 150, -16, -11, metal_lo)    # raíl superior
+	for i in range(6):
+		_gun_poly(img, org, d, n, 60 + i * 15, 66 + i * 15, -18, -16, metal)
+	for i in range(4):
+		_gun_poly(img, org, d, n, 66 + i * 20, 76 + i * 20, -2, 8, poly_lo)
+	_gun_poly(img, org, d, n, 58, 148, 16, 19, metal_lo)      # raíl inferior
 
-	# manos
-	_ellipse(img, 124, 82, 14, 11, glove)
-	_ellipse(img, 124, 78, 10, 5, knuckle)
-	_rect(img, 112, 76, 4, 10, knuckle)
-	_rect(img, 120, 74, 4, 8, knuckle)
-	_rect(img, 128, 74, 4, 8, knuckle)
-	_ellipse(img, 70, 54, 12, 9, glove)
-	_ellipse(img, 68, 51, 8, 4, knuckle)
-	_rect(img, 62, 48, 4, 8, knuckle)
-	_rect(img, 70, 47, 4, 6, knuckle)
+	# ---------------- receptor
+	_gun_poly(img, org, d, n, 150, 234, -13, 4, metal)
+	_gun_poly(img, org, d, n, 168, 226, 4, 16, metal_lo)      # parte baja
+	_gun_poly(img, org, d, n, 150, 234, -13, -11, metal_hi)
+	_gun_poly(img, org, d, n, 148, 236, -18, -13, metal_lo)   # raíl
+	for i in range(9):
+		_gun_poly(img, org, d, n, 151 + i * 10, 156 + i * 10, -20, -18, metal)
+	_gun_poly(img, org, d, n, 168, 196, -10, -1, metal_lo)    # ventana de expulsión
+	_gun_poly(img, org, d, n, 170, 193, -9, -5, metal_hi)
+	_gun_poly(img, org, d, n, 200, 206, -10, -2, metal_lo)
+	_gun_poly(img, org, d, n, 226, 244, -11, -3, metal_lo)    # manivela de carga
+	_gun_poly(img, org, d, n, 232, 240, -6, -4, metal_hi)
+	var sel_p := _gun_pt(org, d, n, 178, 11)
+	_ellipse(img, int(sel_p.x), int(sel_p.y), 4, 3, metal_hi)
+	var mag_rel := _gun_pt(org, d, n, 208, 9)
+	_ellipse(img, int(mag_rel.x), int(mag_rel.y), 3, 3, metal_lo)
 
-	# brillos
-	_line(img, 70, 30, 138, 30, 1, Color(0.55, 0.55, 0.58))
-	_line(img, 14, 39, 70, 32, 1, Color(0.5, 0.5, 0.55))
+	# ---------------- óptica de punto rojo
+	_gun_poly(img, org, d, n, 190, 226, -31, -18, metal_lo)
+	_gun_poly(img, org, d, n, 192, 224, -31, -29, metal)
+	_gun_poly(img, org, d, n, 196, 220, -28, -19, lens)
+	_gun_poly(img, org, d, n, 197, 219, -28, -27, Color(0.35, 0.70, 0.85, 1.0))
+	var dot_p := _gun_pt(org, d, n, 208, -23)
+	_ellipse(img, int(dot_p.x), int(dot_p.y), 2, 2, dot)
+
+	# ---------------- cargador curvo
+	_gun_poly(img, org, d, n, 174, 204, 16, 40, metal_lo)
+	_gun_poly(img, org, d, n, 179, 209, 40, 62, metal_lo)
+	_gun_poly(img, org, d, n, 174, 178, 16, 40, metal)
+	_gun_poly(img, org, d, n, 179, 183, 40, 62, metal)
+	_gun_poly(img, org, d, n, 186, 190, 20, 58, metal)
+	_gun_poly(img, org, d, n, 199, 203, 22, 58, metal)
+
+	# ---------------- empuñadura y guardamonte
+	var g0 := _gun_pt(org, d, n, 252, 12)
+	var g1 := _gun_pt(org, d, n, 232, 54)
+	_line(img, int(g0.x), int(g0.y), int(g1.x), int(g1.y), 26, poly_lo)
+	var g2 := _gun_pt(org, d, n, 250, 16)
+	var g3 := _gun_pt(org, d, n, 235, 50)
+	_line(img, int(g2.x), int(g2.y), int(g3.x), int(g3.y), 3, poly_hi)
+	var g4 := _gun_pt(org, d, n, 227, 55)
+	var g5 := _gun_pt(org, d, n, 240, 57)
+	_line(img, int(g4.x), int(g4.y), int(g5.x), int(g5.y), 10, metal_lo)
+	var t0 := _gun_pt(org, d, n, 204, 16)
+	var t1 := _gun_pt(org, d, n, 218, 31)
+	var t2 := _gun_pt(org, d, n, 234, 16)
+	_line(img, int(t0.x), int(t0.y), int(t1.x), int(t1.y), 3, metal_lo)
+	_line(img, int(t1.x), int(t1.y), int(t2.x), int(t2.y), 3, metal_lo)
+	var tr0 := _gun_pt(org, d, n, 214, 16)
+	var tr1 := _gun_pt(org, d, n, 216, 27)
+	_line(img, int(tr0.x), int(tr0.y), int(tr1.x), int(tr1.y), 2, metal)
+
+	# ---------------- mano de apoyo sobre el guardamanos
+	_gun_poly(img, org, d, n, 96, 140, 4, 38, glove)          # dorso
+	_gun_poly(img, org, d, n, 98, 138, 4, 10, glove_hi)       # nudillos
+	for i in range(4):
+		_gun_poly(img, org, d, n, 98 + i * 11, 107 + i * 11, -14, 8, glove)
+		_gun_poly(img, org, d, n, 98 + i * 11, 107 + i * 11, -14, -11, glove_hi)
+		_gun_poly(img, org, d, n, 98 + i * 11, 99 + i * 11, -14, 8, glove_lo)
+	_gun_poly(img, org, d, n, 132, 148, -13, 0, glove)        # pulgar
+	_gun_poly(img, org, d, n, 133, 147, -13, -10, glove_hi)
+	_gun_poly(img, org, d, n, 96, 140, 34, 40, glove_lo)
+
+	# ---------------- mano del gatillo sobre la empuñadura
+	_gun_poly(img, org, d, n, 232, 264, 22, 50, glove)        # dorso
+	_gun_poly(img, org, d, n, 234, 262, 22, 28, glove_hi)
+	for i in range(3):
+		_gun_poly(img, org, d, n, 216, 234, 20 + i * 10, 29 + i * 10, glove)
+		_gun_poly(img, org, d, n, 216, 219, 20 + i * 10, 29 + i * 10, glove_hi)
+		_gun_poly(img, org, d, n, 216, 234, 28 + i * 10, 30 + i * 10, glove_lo)
+	_gun_poly(img, org, d, n, 222, 250, 6, 19, glove)         # pulgar
+	_gun_poly(img, org, d, n, 224, 248, 6, 9, glove_hi)
+	_gun_poly(img, org, d, n, 256, 266, 30, 48, glove_lo)
+
+	# ---------------- luces finales
+	_gun_poly(img, org, d, n, 152, 232, -12, -11, Color(0.46, 0.47, 0.50, 1.0))
+	_gun_poly(img, org, d, n, 58, 148, -11, -10, Color(0.36, 0.37, 0.36, 1.0))
+	_gun_poly(img, org, d, n, 20, 150, -3, -2, Color(0.52, 0.53, 0.56, 1.0))
 
 	return ImageTexture.create_from_image(img)
 
@@ -523,6 +706,43 @@ static func _rect(img: Image, x: int, y: int, w: int, h: int, c: Color) -> void:
 		for xx in range(x, x + w):
 			if xx >= 0 and yy >= 0 and xx < img.get_width() and yy < img.get_height():
 				img.set_pixel(xx, yy, c)
+
+
+## Convierte (avance, desvío) al pixel correspondiente sobre el eje del arma.
+static func _gun_pt(org: Vector2, d: Vector2, n: Vector2, t: float, off: float) -> Vector2:
+	return org + d * t + n * off
+
+
+## Rellena un rectángulo del espacio del arma (t0..t1, off0..off1) ya rotado.
+static func _gun_poly(img: Image, org: Vector2, d: Vector2, n: Vector2,
+		t0: float, t1: float, o0: float, o1: float, c: Color) -> void:
+	var p0 := org + d * t0 + n * o0
+	var p1 := org + d * t1 + n * o0
+	var p2 := org + d * t1 + n * o1
+	var p3 := org + d * t0 + n * o1
+	var min_x := int(floor(minf(minf(p0.x, p1.x), minf(p2.x, p3.x))))
+	var max_x := int(ceil(maxf(maxf(p0.x, p1.x), maxf(p2.x, p3.x))))
+	var min_y := int(floor(minf(minf(p0.y, p1.y), minf(p2.y, p3.y))))
+	var max_y := int(ceil(maxf(maxf(p0.y, p1.y), maxf(p2.y, p3.y))))
+	for y in range(maxi(min_y, 0), mini(max_y, img.get_height() - 1) + 1):
+		for x in range(maxi(min_x, 0), mini(max_x, img.get_width() - 1) + 1):
+			var p := Vector2(float(x) + 0.5, float(y) + 0.5) - org
+			var lt := p.dot(d)
+			var ln := p.dot(n)
+			if lt >= t0 and lt <= t1 and ln >= o0 and ln <= o1:
+				img.set_pixel(x, y, c)
+
+
+## Manchas de camuflaje: rectángulos pequeños dentro de una región.
+## Colores opacos (no alpha) para que el sprite no se vuelva translúcido.
+static func _camo(img: Image, x: int, y: int, w: int, h: int, a: Color, b: Color,
+		rng: RandomNumberGenerator, count: int) -> void:
+	for i in range(count):
+		var bw := rng.randi_range(2, 5)
+		var bh := rng.randi_range(2, 3)
+		var bx := rng.randi_range(x, maxi(x, x + w - bw))
+		var by := rng.randi_range(y, maxi(y, y + h - bh))
+		_rect(img, bx, by, bw, bh, a if i % 2 == 0 else b)
 
 
 static func _ellipse(img: Image, cx: int, cy: int, rx: int, ry: int, c: Color) -> void:

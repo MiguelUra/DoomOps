@@ -159,13 +159,20 @@ esperar; el netcode no se empieza hasta que la semana 6 esté cerrada.
   hitscan con ADS/recoil/recarga, enemigo billboard con LOS y strafe, HUD con
   hitmarker, loop de oleadas.
 - Sonido 100% procedural: disparo, disparo lejano, impacto, cabeza, click de
-  cargador vacío, recarga (salida/entrada), daño, disparo enemigo, muerte
-  enemiga, pasos. Autoload `Sfx` (`scripts/audio.gd`).
+  cargador vacío, recarga (salida/entrada), daño, disparo enemigo (carabina),
+  muerte enemiga (quejido + golpe), pasos. Autoload `Sfx` (`scripts/audio.gd`).
 - **MP0 funcionando**: listen server ENet, alta/baja de jugadores, spawns
   deterministas, sync de transformada a 20 Hz, sprite de jugador remoto, daño
   por RPC al dueño, muerte/respawn y contador de jugadores en el HUD.
 - Look validado con placeholders: geometría facetada + texels de 64 px +
   sombreado plano por shader + charcos de luz horneados + glow.
+- Arte 2.5D a 96×128: soldados aliados y enemigos (uniforme, casco, gafas,
+  chaleco, rifle y camuflaje procedural). Enemigos militares, no demonios.
+- Viewmodel nuevo: carabina tipo AR dibujada en el espacio del eje del cañón
+  (culata, guardamanos con raíles, cargador curvo, empuñadura, óptica de punto
+  rojo) con las dos manos visibles. ADS propia: vista a través de la óptica con
+  cristal translúcido y punto rojo centrado; el sprite de cadera se funde con
+  ella. Flag `--ads` para revisarla.
 - Herramienta de QA visual: `--shot=` guarda una captura y reporta
   `max/avg/black%` para medir exposición sin mirar a ojo.
 

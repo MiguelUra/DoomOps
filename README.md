@@ -4,8 +4,9 @@ Prototipo de FPS con el *gunfeel* de CoD clásico (MW2/MW3, BO1/BO2) y una esté
 híbrida 2.5D: geometría facetada y texels grandes como Doom/Quake, pero con
 iluminación, post-proceso y sprites en alta resolución — sin pixelar la pantalla.
 
-Estado: **vertical slice offline jugable** (1 nivel de prueba, 1 rifle, 1 enemigo,
-loop de oleadas). El multijugador P2P es la siguiente fase.
+Estado: **vertical slice jugable** (1 nivel de prueba, 1 rifle con mira de punto
+rojo, soldados enemigos, loop de oleadas) + **MP0**: listen server ENet con
+sincronización de transform y killfeed. Sin predicción ni lag-comp todavía.
 
 ---
 
@@ -117,6 +118,7 @@ Se pasan después de `--`:
 | `--amb=0.5` | Fuerza la energía de la luz ambiental (calibración). |
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
 | `--demo-fire` | El jugador dispara solo: sirve para revisar feedback en capturas. |
+| `--ads` | Fuerza la mira (ADS) para revisar la vista por la óptica. |
 | `--host` | Arranca un listen server. |
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |

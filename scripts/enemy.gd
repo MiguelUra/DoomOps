@@ -43,11 +43,11 @@ func _ready() -> void:
 	add_child(cs)
 
 	sprite = Sprite3D.new()
-	sprite.texture = ProcGen.imp_texture()
+	sprite.texture = ProcGen.enemy_texture()
 	sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sprite.pixel_size = 2.35 / 64.0
-	sprite.position = Vector3(0, 1.12, 0)
+	sprite.pixel_size = 1.95 / 128.0
+	sprite.position = Vector3(0, 1.0, 0)
 	sprite.shaded = false
 	sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	sprite.double_sided = true
@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 
 	# feedback
 	bob_time += delta * 5.0
-	sprite.position.y = 1.12 + sin(bob_time) * 0.025
+	sprite.position.y = 1.0 + sin(bob_time) * 0.025
 	if hit_flash > 0.0:
 		hit_flash = move_toward(hit_flash, 0.0, delta * 8.0)
 		sprite.modulate = Color(1.0 + hit_flash * 2.2, 1.0 + hit_flash * 1.8, 1.0 + hit_flash * 1.5)

@@ -161,22 +161,37 @@ func _gen_hurt() -> AudioStreamWAV:
 
 
 func _gen_enemy_shot() -> AudioStreamWAV:
+	var state := { "lp": 0.0 }
 	var cb := func(t: float) -> float:
-		var env: float = exp(-t * 34.0)
-		var f: float = lerpf(420.0, 130.0, minf(t / 0.12, 1.0))
-		var v: float = sin(TAU * f * t)
-		return tanh((v * 0.8 + _rng.randf_range(-1.0, 1.0) * 0.35) * env * 1.6)
-	return _wav(cb, 0.20)
+		# Carabina: chasquido seco y cuerpo grave muy corto (sin el aullido
+		# descendente que sonaba a criatura).
+		var crack: float = exp(-t * 260.0)
+		var env: float = exp(-t * 42.0)
+		var n := _rng.randf_range(-1.0, 1.0)
+		state.lp = lerpf(state.lp, n, 0.6)
+		var f: float = lerpf(210.0, 95.0, minf(t / 0.05, 1.0))
+		var body: float = sin(TAU * f * t) * exp(-t * 70.0)
+		return tanh((state.lp * env * 0.75 + body * 0.5 + n * crack * 0.9) * 1.9)
+	return _wav(cb, 0.18)
 
 
 func _gen_enemy_die() -> AudioStreamWAV:
 	var state := { "lp": 0.0 }
 	var cb := func(t: float) -> float:
-		var env: float = exp(-t * 5.5)
-		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.18)
-		var f: float = lerpf(260.0, 55.0, minf(t / 0.6, 1.0))
-		return tanh((sin(TAU * f * t) * 0.7 + state.lp * 0.6) * env * 1.5)
-	return _wav(cb, 0.75)
+		# Quejido humano: fundamental que cae, armónicos y aire. Al final,
+		# el golpe sordo del cuerpo contra el suelo.
+		var f0: float = lerpf(158.0, 88.0, minf(t / 0.34, 1.0))
+		var env: float = minf(t / 0.02, 1.0) * exp(-t * 6.5)
+		var voice: float = sin(TAU * f0 * t) * 0.55
+		voice += sin(TAU * f0 * 2.0 * t) * 0.22
+		voice += sin(TAU * f0 * 3.0 * t) * 0.10
+		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.22)
+		var thud_t: float = maxf(t - 0.30, 0.0)
+		var thud: float = sin(TAU * 62.0 * thud_t) * exp(-thud_t * 22.0)
+		if t < 0.30:
+			thud = 0.0
+		return tanh((voice * env + state.lp * env * 0.30 + thud * 0.7) * 1.4)
+	return _wav(cb, 0.55)
 
 
 func _gen_step() -> AudioStreamWAV:

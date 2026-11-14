@@ -46,6 +46,7 @@ var weapon
 var hud
 
 var ads := 0.0
+var force_ads := false
 var recoil := Vector2.ZERO
 var view_kick := 0.0
 var shake := 0.0
@@ -58,6 +59,7 @@ var step_t := 0.0
 # viewmodel
 var vm_layer: CanvasLayer
 var gun: TextureRect
+var gun_ads: TextureRect
 var flash: TextureRect
 var muzzle_light: OmniLight3D
 var flash_t := 0.0
@@ -122,8 +124,8 @@ func _build_remote() -> void:
 	net_sprite.texture = ProcGen.marine_texture()
 	net_sprite.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	net_sprite.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	net_sprite.pixel_size = 1.95 / 64.0
-	net_sprite.position = Vector3(0, 0.98, 0)
+	net_sprite.pixel_size = 1.95 / 128.0
+	net_sprite.position = Vector3(0, 1.0, 0)
 	net_sprite.shaded = false
 	net_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	net_sprite.double_sided = true
@@ -158,9 +160,22 @@ func _build_viewmodel() -> void:
 	gun.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	gun.stretch_mode = TextureRect.STRETCH_SCALE
 	gun.size = gun_size
-	gun.pivot_offset = Vector2(120, 220)
+	gun.pivot_offset = Vector2(470, 356)
 	gun.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(gun)
+
+	# vista de puntería: se dibuja encima y aparece al apuntar
+	gun_ads = TextureRect.new()
+	gun_ads.texture = ProcGen.ads_texture()
+	gun_ads.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	gun_ads.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	gun_ads.stretch_mode = TextureRect.STRETCH_SCALE
+	gun_ads.size = Vector2(720, 540)
+	gun_ads.pivot_offset = Vector2(360, 174)
+	gun_ads.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	gun_ads.modulate.a = 0.0
+	gun_ads.visible = false
+	root.add_child(gun_ads)
 
 	flash = TextureRect.new()
 	flash.texture = ProcGen.muzzle_flash_texture()
@@ -179,9 +194,14 @@ func _build_viewmodel() -> void:
 
 func _layout_viewmodel() -> void:
 	var vp := get_viewport().get_visible_rect().size
-	gun_size = Vector2(720, 450)
+	gun_size = Vector2(660, 412)
 	gun.size = gun_size
-	gun_base = Vector2(vp.x - gun_size.x + 150.0, vp.y - gun_size.y + 120.0)
+	gun.pivot_offset = Vector2(430, 326)
+	gun_base = Vector2(vp.x - gun_size.x - 210.0, vp.y - gun_size.y + 8.0)
+	gun.position = gun_base
+	gun_ads.size = Vector2(720, 540)
+	gun_ads.pivot_offset = Vector2(360, 174)
+	gun_ads.position = vp * 0.5 - Vector2(360, 174)
 
 
 # ---------------------------------------------------------------- input
@@ -250,7 +270,7 @@ func _process(delta: float) -> void:
 		return
 
 	# ADS
-	var aim := Input.is_action_pressed("aim")
+	var aim := Input.is_action_pressed("aim") or force_ads
 	ads = move_toward(ads, 1.0 if aim else 0.0, delta * 6.5)
 	camera.fov = lerp(80.0, 55.0, ads)
 	head.position.y = lerp(1.62, 1.54, ads)
@@ -290,17 +310,28 @@ func _process(delta: float) -> void:
 	view_kick = move_toward(view_kick, 0.0, delta * 7.0)
 
 	var vp := get_viewport().get_visible_rect().size
-	var ads_pos := Vector2(vp.x * 0.5 - gun_size.x * 0.5 + 130.0, vp.y - gun_size.y + 140.0)
-	var base := gun_base.lerp(ads_pos, ads)
 	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
-	gun.position = base + bob + Vector2(0.0, view_kick * 26.0)
+	gun.position = gun_base + Vector2(0.0, -54.0 * ads) \
+		+ bob * (1.0 - ads * 0.8) + Vector2(0.0, view_kick * 26.0)
 	gun.rotation = view_kick * 0.025 + sin(bob_time * 0.5) * 0.004
-	gun.scale = Vector2.ONE * lerp(1.0, 0.9, ads)
-	gun.position.y += 26.0 * ads
 
-	flash.position = gun.position + Vector2(gun_size.x * 0.035, gun_size.y * 0.30)
+	# Al apuntar, el arma de cadera se funde con la vista a través de la óptica.
+	var ads_k := clampf((ads - 0.30) / 0.45, 0.0, 1.0)
+	gun.modulate.a = 1.0 - ads_k
+	gun_ads.visible = ads_k > 0.002
+	gun_ads.modulate.a = ads_k
+	gun_ads.scale = Vector2.ONE * lerp(1.07, 1.0, ads_k)
+
+	# fogonazo: en la boca del cañón de cadera y en el centro de la óptica al apuntar
+	var fs := randf_range(0.85, 1.15)
+	var flash_center := gun.position + gun.pivot_offset \
+		+ (Vector2(gun_size.x * 0.036, gun_size.y * 0.433) - gun.pivot_offset) * gun.scale
+	if ads_k > 0.5:
+		flash_center = vp * 0.5
+		fs *= 0.45
+	flash.position = flash_center - flash.size * 0.5 * fs
 	flash.rotation = randf_range(-0.15, 0.15)
-	flash.scale = Vector2.ONE * randf_range(0.85, 1.15)
+	flash.scale = Vector2.ONE * fs
 
 
 # ---------------------------------------------------------------- red

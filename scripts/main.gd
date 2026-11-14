@@ -68,6 +68,8 @@ func _ready() -> void:
 		if arg.begins_with("--shot="):
 			shot_path = arg.substr(7)
 	demo_fire = "--demo-fire" in OS.get_cmdline_user_args()
+	if "--ads" in OS.get_cmdline_user_args():
+		player.force_ads = true
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
