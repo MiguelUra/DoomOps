@@ -49,6 +49,9 @@ var probe_sent := false
 var probe_rows := {}
 var peer_addrs := {}       # id -> {id, ips, port}
 var elect_done := false
+## Sube cada vez que el lobby se rearma (alta de un peer): una medición en vuelo
+## de la generación anterior se descarta al volver.
+var elect_gen := 0
 var forced_host := 0       # 0 = normal, -1 = primer cliente (tests)
 var migrated := false
 
@@ -432,7 +435,10 @@ func _measure_row() -> void:
 		targets.append(peer_addrs[id])
 	if targets.is_empty():
 		return
+	var gen := elect_gen
 	var row: Dictionary = await Net.probe_all(targets)
+	if gen != elect_gen:
+		return  # el lobby cambió mientras medíamos: la fila ya no vale
 	print("[elect] J%d fila: %s" % [player.net_id, str(row)])
 	if Net.is_host:
 		probe_rows[player.net_id] = row
@@ -477,6 +483,7 @@ func rpc_addrs(list: Array) -> void:
 func rpc_elect_reset() -> void:
 	if migrated or Net.elected:
 		return
+	elect_gen += 1
 	elect_t = 0.0
 	probe_sent = false
 	elect_done = false
