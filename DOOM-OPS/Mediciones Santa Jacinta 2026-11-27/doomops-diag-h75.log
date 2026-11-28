@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] pueblo
+SETUP h75 scene_ms=1284.84 window=(0, 0) viewport=(1600.0, 900.0) scale=0.75 max_fps=120 vsync=1
+DONE h75 cold
+DONE h75 warm

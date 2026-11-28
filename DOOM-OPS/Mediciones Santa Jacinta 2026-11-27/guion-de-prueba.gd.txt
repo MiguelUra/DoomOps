@@ -1,0 +1,80 @@
+extends SceneTree
+
+var game
+var scale: float
+var stamp: String
+
+func _initialize() -> void:
+	call_deferred("run")
+
+func run() -> void:
+	scale = float(OS.get_environment("DOOMOPS_DIAG_SCALE"))
+	stamp = OS.get_environment("DOOMOPS_DIAG_NAME")
+	var init := Time.get_ticks_usec()
+	seed(20261127)
+	change_scene_to_file("res://scenes/main.tscn")
+	await scene_changed
+	game = current_scene
+	root.scaling_3d_scale = scale
+	assert(game.team_match.active and game.team_match.members.size() == 12)
+	print("SETUP ", stamp, " scene_ms=", (Time.get_ticks_usec() - init) / 1000.0,
+		" window=", DisplayServer.window_get_size(), " viewport=", root.get_visible_rect().size,
+		" scale=", root.scaling_3d_scale, " max_fps=", Engine.max_fps, " vsync=", DisplayServer.window_get_vsync_mode())
+	await sample("cold")
+	seed(20261127)
+	game.start_team_match(false, 1)
+	await sample("warm")
+	quit()
+
+func sample(phase: String) -> void:
+	var rows := PackedStringArray(["elapsed_ms,frame_ms,proc_ms,physics_ms,score,alive,event"])
+	var start := Time.get_ticks_usec()
+	var previous := start
+	var now := start
+	var next_event := 0
+	var was_alive: bool = game.player.alive
+	var fire_at := [550.0, 1600.0, 2850.0]
+	while now - start < 7200000:
+		await process_frame
+		now = Time.get_ticks_usec()
+		var elapsed := (now - start) / 1000.0
+		var event := ""
+		if next_event < fire_at.size() and elapsed >= fire_at[next_event]:
+			if next_event < 2:
+				var air := OS.get_environment("DOOMOPS_DIAG_SHOT") == "mix" and next_event == 0
+				game.player.head.rotation.x = 0.75 if air else -0.12
+				var camera: Camera3D = game.player.camera
+				camera.force_update_transform()
+				var origin := camera.global_position
+				var query := PhysicsRayQueryParameters3D.create(origin, origin - camera.global_basis.z * 250.0, 1)
+				print("SHOT ", stamp, " ", phase, " #", next_event + 1, " world_hit=", not game.get_world_3d().direct_space_state.intersect_ray(query).is_empty())
+				game.player.weapon._fire()
+				event = "fire" + str(next_event + 1)
+			else:
+				var team = game.team_match
+				var enemy = team.members[6].unit
+				if not is_instance_valid(enemy) or not enemy.alive:
+					for member in team.members.slice(6):
+						if is_instance_valid(member.unit) and member.unit.alive:
+							enemy = member.unit
+							break
+				game.player.invuln = 0.0
+				team.members[0].protected_until = 0.0
+				if game.player.alive and is_instance_valid(enemy) and enemy.alive:
+					team.damage_actor(game.player, enemy, 500, game.player.global_position)
+					event = "forced_death"
+			next_event += 1
+		var alive: bool = game.player.alive
+		if alive and not was_alive:
+			event = "respawn"
+		was_alive = alive
+		var score: Array = game.team_match.points
+		rows.append("%.3f,%.3f,%.3f,%.3f,%d,%d,%s" % [elapsed, (now - previous) / 1000.0,
+			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,
+			Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0,
+			score[0] + score[1], int(alive), event])
+		previous = now
+	var file := FileAccess.open("/tmp/doomops-diag-" + stamp + "-" + phase + ".csv", FileAccess.WRITE)
+	file.store_string("\n".join(rows) + "\n")
+	file.close()
+	print("DONE ", stamp, " ", phase)

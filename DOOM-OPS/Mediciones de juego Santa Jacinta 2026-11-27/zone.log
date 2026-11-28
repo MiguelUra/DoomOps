@@ -1,0 +1,9 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-18.8.4 - Compatibility - Using Device: Intel Inc. - Intel Iris Pro OpenGL Engine
+
+[map] pueblo
+START zone mouse=2 weapon=M4A1 normal=1
+PROGRESS zone t=30.0 score=[23, 0]
+PROGRESS zone t=60.0 score=[49, 0]
+PROGRESS zone t=90.0 score=[74, 0]
+FINISH zone t=105.383333333329 finished=true score=[90, 0] player=35/0 shots_observed=162 distance=105.171863384545 deaths=[0, 0, 0, 0, 0, 0, 8, 8, 8, 8, 7, 9]

@@ -1,0 +1,6 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+OpenGL API 4.1 INTEL-18.8.4 - Compatibility - Using Device: Intel Inc. - Intel Iris Pro OpenGL Engine
+
+[map] pueblo
+SETUP full1 variant=full participants=12 weapon=M4A1 window=(1152, 648) viewport=(1600.0, 900.0) scale=0.75 max_fps=120 vsync=1
+DONE full1 surface_shots=2 impacts=2 particles=2 marks=2 death=true respawns=1

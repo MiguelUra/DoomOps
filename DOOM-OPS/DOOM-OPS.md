@@ -1,0 +1,33 @@
+---
+aliases:
+  - DOOM//OPS
+tags:
+  - gamedev
+  - godot
+  - fps
+estado: prototipo jugable
+documentado: 2026-11-27
+---
+
+# DOOM//OPS
+
+FPS original de acción rápida en Godot, con mapas 3D facetados, soldados en sprites y armas de primera persona low-poly. La dirección visual combina la lectura 2.5D de Doom con partidas cortas, apuntado y clases de un shooter moderno. Santa Jacinta, un pueblo colombiano ficticio, es el mapa central de los modos por equipos.
+
+## Documentación
+
+| Nota | Contenido |
+|---|---|
+| [[DOOM-OPS/Plan de desarrollo\|Plan de desarrollo]] | Estado vigente, decisiones propuestas y flujo de aprobación |
+| [[DOOM-OPS/Diagnóstico de rendimiento - Santa Jacinta\|Diagnóstico de rendimiento en Santa Jacinta]] | Medición de tirones en la Mac y datos de origen |
+| [[DOOM-OPS/Diagnóstico del primer impacto - partículas y marca\|Diagnóstico del primer impacto]] | Comparación del efecto completo, partículas y marca |
+| [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta\|Partidas completas en Santa Jacinta]] | Flujo de carriles, bots y reapariciones en Duelo y Zona rotatoria |
+| [[DOOM-OPS/Modos y mapas\|Modos y mapas]] | Santa Jacinta, Instalación, misiones, bots, reapariciones y Campo de tiro |
+| [[DOOM-OPS/Arsenal y clases\|Arsenal y clases]] | Diez armas, fichas de balance, accesorios, granadas y equipo |
+| [[DOOM-OPS/Controles y combate\|Controles y combate]] | Controles, movilidad, HUD, retroceso y manos cúbicas |
+| [[DOOM-OPS/Desarrollo en Godot\|Desarrollo en Godot]] | Abrir el proyecto, editar escenas, estructura, renderizado y herramientas |
+| [[DOOM-OPS/Multijugador\|Multijugador]] | Qué funciona en red, cómo probarlo y qué queda por implementar |
+| [[DOOM-OPS/Pruebas y próximos pasos\|Pruebas y próximos pasos]] | Resultados de QA, rendimiento, hitos y prioridades |
+| [[DOOM-OPS/Galería\|Galería]] | Capturas de desarrollo |
+| [[DOOM-OPS/Referencias/README del proyecto\|README del proyecto]] · [[DOOM-OPS/Referencias/Plan original del proyecto\|Plan original]] | Copias de referencia del repositorio. Sus secciones de roadmap pueden reflejar fases anteriores. |
+
+El código y las escenas editables están en `/Users/miguelurena/Documents/Default Project`. Las fichas de este vault documentan el estado a la fecha indicada. Los valores del juego se mantienen en los scripts de Godot.

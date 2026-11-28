@@ -1,0 +1,35 @@
+
+=== tdm
+bot samples 3715 central band 1496
+0 all [501, 912, 434] [27.1, 49.4, 23.5]
+0 central band [279, 555, 336] [23.8, 47.4, 28.7]
+1 all [454, 814, 600] [24.3, 43.6, 32.1]
+1 central band [91, 135, 100] [27.9, 41.4, 30.7]
+all all [955, 1726, 1034] [25.7, 46.5, 27.8]
+all central band [370, 690, 436] [24.7, 46.1, 29.1]
+episodes >=3 s: 0 >=5 s: 0
+all respawns (57, 0, [(('23.00', '-35.50'), 8), (('-31.00', '-33.00'), 8), (('31.00', '-33.00'), 7), (('31.00', '33.00'), 5), (('8.00', '-35.30'), 4), (('23.00', '35.50'), 4), (('-4.00', '29.00'), 3), (('-23.00', '-35.50'), 3)])
+exposed []
+player respawns (0, 0, [])
+player damage 0 min/median None <=3 s 0
+
+=== zone
+bot samples 4177 central band 2361
+0 all [766, 999, 340] [36.4, 47.5, 16.2]
+0 central band [742, 901, 307] [38.1, 46.2, 15.7]
+1 all [488, 894, 690] [23.6, 43.1, 33.3]
+1 central band [43, 110, 258] [10.5, 26.8, 62.8]
+all all [1254, 1893, 1030] [30.0, 45.3, 24.7]
+all central band [785, 1011, 565] [33.2, 42.8, 23.9]
+episodes >=3 s: 0 >=5 s: 0
+all respawns (46, 0, [(('23.00', '-35.50'), 12), (('8.00', '-35.30'), 9), (('31.00', '-33.00'), 8), (('27.00', '-24.00'), 5), (('-23.00', '-35.50'), 5), (('-31.00', '-33.00'), 3), (('-8.00', '-35.30'), 2), (('-27.00', '-23.00'), 2)])
+exposed []
+player respawns (0, 0, [])
+player damage 0 min/median None <=3 s 0
+zone 0 windows 1 samples Counter({'0': 142, 'empty': 26}) first arrival [6.5]
+zone scoring [(0.25, (35, 0))]
+zone 1 windows 1 samples Counter({'0': 153, 'empty': 15}) first arrival [3.75]
+zone scoring [(42.25, (38, 0))]
+zone 2 windows 1 samples Counter({'0': 68, 'empty': 17}) first arrival [4.25]
+zone scoring [(84.25, (16, 0))]
+zone actor-samples {('0', '0', True): 142, ('0', '0', False): 566, ('1', '0', True): 153, ('1', '0', False): 720, ('2', '0', True): 68, ('2', '0', False): 263}
