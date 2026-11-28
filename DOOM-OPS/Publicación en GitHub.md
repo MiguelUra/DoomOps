@@ -1,6 +1,6 @@
 # Publicación en GitHub
 
-El 27 de noviembre de 2026 se preparó la publicación de DOOM//OPS en el repositorio indicado por Miguel.
+El 27 de noviembre de 2026 se publicaron ambas ramas de DOOM//OPS en GitHub. Se verificó que GitHub recibió los commits locales. El proyecto quedó en `main`, en el commit `708c77d`.
 
 | Rama | Contenido |
 |---|---|
