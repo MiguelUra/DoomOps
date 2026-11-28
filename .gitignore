@@ -9,4 +9,5 @@ export_presets.cfg
 
 # Capturas de iteración (las de referencia sí se versionan)
 shots/*.png
+/shots/**/*.png.import
 !shots/ref/

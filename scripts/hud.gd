@@ -2,8 +2,14 @@ extends CanvasLayer
 ## HUD minimalista: vida, munición, oleada, score, crosshair dinámico,
 ## hitmarker, flash de daño y pantalla de muerte.
 
+const GameOptions := preload("res://scripts/game_options.gd")
+const MainMenu := preload("res://scripts/main_menu.gd")
+const TeamHud := preload("res://scripts/team_hud.gd")
+const HEALTH_WIDTH := 163.0
+
 var player
 var main
+var hud_root: Control
 
 class Crosshair extends Control:
 	var hud
@@ -25,21 +31,46 @@ var health_num: Label
 var health_cap: Label
 var hp_bar_bg: ColorRect
 var hp_bar: ColorRect
+var stamina_bar: ColorRect
+var stamina_track: ColorRect
+var stamina_label: Label
 var ammo_num: Label
 var ammo_cap: Label
+var reload_bar: ProgressBar
+var pause_overlay: ColorRect
+var resume_button: Button
+var mode_return_button: Button
+var option_sliders := {}
+var offline_overlay: ColorRect
+var front_menu: MainMenu
+var class_menu := preload("res://scripts/class_menu.gd").new()
+var class_previous_pause := false
+var class_previous_mouse := Input.MOUSE_MODE_CAPTURED
+var result_class_button: Button
+var class_return_screen: Control
+var team_hud: TeamHud
+var front_settings := false
+var team_result := false
+var result_buttons: VBoxContainer
+var offline_title: Label
+var offline_subtitle: Label
+var checkpoint_button: Button
+var retry_button: Button
+var interact_hint: Label
 var wave_label: Label
 var score_label: Label
 var announce_label: Label
 var death_label: Label
 var death_sub: Label
 var hint_label: Label
+var default_hints := ""
 var net_label: Label
 var score_line: Label
 var killfeed_box: VBoxContainer
 var damage_rect: ColorRect
-var health_panel: TextureRect
-var ammo_panel: TextureRect
-var top_panel: TextureRect
+var health_panel: Panel
+var ammo_panel: Panel
+var top_panel: Panel
 var crosshair: Control
 var radar: Control
 ## Alcance del radar del UAV, en metros.
@@ -48,6 +79,7 @@ const RADAR_RANGE := 45.0
 var hit_alpha := 0.0
 var hit_headshot := false
 var damage_alpha := 0.0
+var damage_sources: Array[Dictionary] = []
 var announce_t := 0.0
 var hint_t := 11.0
 var online_count := 0
@@ -65,12 +97,26 @@ var end_sub: Label
 const COL_W: Array = [270, 100, 120, 110]
 
 
+var scope_overlay: ColorRect
+
+
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	layer = 2
-	var root := Control.new()
-	root.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(root)
+	hud_root = Control.new()
+	hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(hud_root)
+	var root := hud_root
+
+	scope_overlay = ColorRect.new()
+	scope_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	scope_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var scope_material := ShaderMaterial.new()
+	scope_material.shader = preload("res://shaders/sniper_scope.gdshader")
+	scope_overlay.material = scope_material
+	root.add_child(scope_overlay)
+	scope_overlay.hide()
 
 	damage_rect = ColorRect.new()
 	damage_rect.color = Color(0.55, 0.02, 0.02, 0.0)
@@ -86,7 +132,7 @@ func _ready() -> void:
 
 	health_cap = _label(root, 16, Color(0.75, 0.78, 0.82))
 	health_cap.text = "VIDA"
-	health_num = _label(root, 62, Color(0.95, 0.96, 0.94))
+	health_num = _label(root, 49, MainMenu.TEXT)
 	health_num.text = "100"
 
 	health_panel = _panel(root)
@@ -101,20 +147,42 @@ func _ready() -> void:
 	hp_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(hp_bar)
 
+	stamina_track = ColorRect.new()
+	stamina_track.color = Color("#29343c")
+	stamina_track.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stamina_track)
+	stamina_bar = ColorRect.new()
+	stamina_bar.color = Color("#ffc87d")
+	stamina_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(stamina_bar)
+	stamina_label = _label(root, 12, Color("#ffd79c"))
+	stamina_label.text = "STAMINA"
+	for node in [stamina_track, stamina_bar, stamina_label]:
+		node.hide()
+
 	weapon_label = _label(root, 15, Color(0.72, 0.75, 0.7))
 	weapon_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	weapon_label.text = "AR-15"
+	weapon_label.text = "M4A1"
 
 	ammo_cap = _label(root, 16, Color(0.75, 0.78, 0.82))
 	ammo_cap.text = "MUNICIÓN"
 	ammo_cap.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ammo_num = _label(root, 62, Color(0.98, 0.82, 0.42))
+	ammo_num = _label(root, 53, MainMenu.TEXT)
 	ammo_num.text = "30"
 	ammo_num.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 	ammo_panel = _panel(root)
 
-	top_panel = _panel(root, false)
+	reload_bar = ProgressBar.new()
+	reload_bar.max_value = 1.0
+	reload_bar.show_percentage = false
+	reload_bar.add_theme_stylebox_override("background", MainMenu.surface(Color("#30434c"), Color.TRANSPARENT, 0))
+	reload_bar.add_theme_stylebox_override("fill", MainMenu.surface(MainMenu.ACCENT, Color.TRANSPARENT, 0))
+	reload_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reload_bar.hide()
+	root.add_child(reload_bar)
+
+	top_panel = _panel(root)
 
 	wave_label = _label(root, 26, Color(0.95, 0.75, 0.4))
 	wave_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -140,7 +208,7 @@ func _ready() -> void:
 
 	hint_label = _label(root, 16, Color(0.8, 0.82, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "WASD mover   ·   SHIFT sprint   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   1/2/Q armas   ·   ESPACIO saltar   ·   ESC ratón"
+	hint_label.text = "WASD mover   ·   SHIFT correr   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   %s/Q armas   ·   ESPACIO saltar" % ("1–4" if Net.online else "1–0")
 
 	net_label = _label(root, 18, Color(0.55, 0.85, 1.0))
 	net_label.text = "ONLINE"
@@ -165,9 +233,243 @@ func _ready() -> void:
 	root.add_child(radar)
 
 	_build_board(root)
+	interact_hint = _label(root, 23, Color("#ffd79a"))
+	interact_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	interact_hint.hide()
+	team_hud = TeamHud.new()
+	root.add_child(team_hud)
+	team_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var overlays := Control.new()
+	overlays.set_anchors_preset(Control.PRESET_FULL_RECT)
+	overlays.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlays)
+	_build_pause(overlays)
+	_build_offline_menu(overlays)
+	front_menu = MainMenu.new()
+	overlays.add_child(front_menu)
+	front_menu.hide()
+	front_menu.duel.connect(func(difficulty): main.start_team_match(false, difficulty))
+	front_menu.rotating_zone.connect(func(difficulty): main.start_team_match(true, difficulty))
+	front_menu.town_mission.connect(func(route): main.start_town_operation(route))
+	front_menu.shooting_range.connect(func(): main.start_practice())
+	front_menu.mission.connect(func(): main.select_offline_mode(true))
+	front_menu.waves.connect(func(): main.select_offline_mode(false))
+	front_menu.explore.connect(func(): main.select_offline_mode(false, main.TOWN_MAP, true))
+	front_menu.settings.connect(_open_front_settings)
+	front_menu.classes.connect(func(): _open_classes(true))
+	overlays.add_child(class_menu)
+	class_menu.closed.connect(_close_classes)
 
 	get_viewport().size_changed.connect(_layout)
 	_layout()
+
+
+func _build_pause(root: Control) -> void:
+	pause_overlay = _overlay(root)
+	var menu := _overlay_content(pause_overlay)
+	var title := _label(menu, 46, Color("#f4d294"))
+	title.text = "En pausa"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	_add_option(menu, "Sensibilidad", "sensitivity", 0.05, "%.2f×")
+	_add_option(menu, "Volumen", "volume", 5.0, "%.0f %%")
+	_add_option(menu, "Campo de visión", "fov", 1.0, "%.0f°")
+	_add_option(menu, "Escala 3D", "scale", 5.0, "%.0f %%")
+	resume_button = _menu_button(menu, "Continuar", _set_paused.bind(false))
+	mode_return_button = _menu_button(menu, "Elegir modo", show_mode_menu)
+
+
+func _overlay(root: Control) -> ColorRect:
+	var overlay := ColorRect.new()
+	overlay.color = Color("#0d151ded")
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(overlay)
+	overlay.hide()
+	return overlay
+
+
+func _overlay_content(overlay: Control) -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(center)
+	var menu := VBoxContainer.new()
+	menu.custom_minimum_size.x = 470.0
+	menu.add_theme_constant_override("separation", 17)
+	center.add_child(menu)
+	return menu
+
+
+func _menu_button(menu: VBoxContainer, title: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.text = title
+	button.custom_minimum_size.y = 52.0
+	button.add_theme_font_size_override("font_size", 23)
+	MainMenu.style_button(button)
+	button.pressed.connect(action)
+	menu.add_child(button)
+	return button
+
+
+func _add_option(menu: VBoxContainer, title: String, key: String, step: float, value_format: String) -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	menu.add_child(row)
+	var caption := _label(row, 20, Color("#d8dce5"))
+	caption.text = title
+	caption.custom_minimum_size.x = 165.0
+	var slider := HSlider.new()
+	var bounds: Vector2 = GameOptions.LIMITS[key]
+	slider.min_value = bounds.x
+	slider.max_value = bounds.y
+	slider.step = step
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(slider)
+	var value_label := _label(row, 19, Color("#ffc67d"))
+	value_label.custom_minimum_size.x = 74.0
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	option_sliders[key] = [slider, value_label, value_format]
+	slider.value_changed.connect(func(value: float):
+		value_label.text = value_format % value
+		main.apply_option(key, value))
+
+
+func _build_offline_menu(root: Control) -> void:
+	offline_overlay = _overlay(root)
+	var menu := _overlay_content(offline_overlay)
+	offline_title = _label(menu, 52, Color("#f4d294"))
+	offline_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	offline_subtitle = _label(menu, 20, Color("#c3c8d1"))
+	offline_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	result_buttons = VBoxContainer.new()
+	result_buttons.add_theme_constant_override("separation", 12)
+	menu.add_child(result_buttons)
+	checkpoint_button = _menu_button(result_buttons, "Desde el punto de control",
+		func(): main.retry_checkpoint())
+	retry_button = _menu_button(result_buttons, "Reiniciar misión", _retry_result)
+	result_class_button = _menu_button(result_buttons, "Cambiar clase", func(): _open_classes(false))
+	_menu_button(result_buttons, "Elegir modo", show_mode_menu)
+
+
+func show_mode_menu() -> void:
+	if pause_overlay.visible:
+		main.save_options()
+	front_settings = false
+	pause_overlay.hide()
+	offline_overlay.hide()
+	main.prepare_front_menu()
+	hud_root.hide()
+	front_menu.show()
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	front_menu.duel_button.grab_focus()
+
+
+func _open_front_settings() -> void:
+	front_settings = true
+	front_menu.hide()
+	_set_paused(true)
+
+
+func _retry_result() -> void:
+	if team_result:
+		main.start_team_match(main.team_match.zone != null, main.team_match.difficulty)
+	else:
+		main.restart_operation()
+
+
+func show_team_result(title: String, summary: String) -> void:
+	show_operation_result(true, title, summary, false)
+	team_result = true
+	retry_button.text = "Jugar otra partida"
+
+
+func show_operation_result(won: bool, title: String, summary: String, checkpoint: bool) -> void:
+	front_menu.hide()
+	team_result = false
+	retry_button.text = "Reiniciar misión"
+	result_buttons.show()
+	checkpoint_button.visible = checkpoint and not won
+	result_class_button.visible = not won
+	offline_title.text = title
+	offline_subtitle.text = summary
+	hud_root.hide()
+	offline_overlay.show()
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if checkpoint_button.visible:
+		checkpoint_button.grab_focus()
+	else:
+		retry_button.grab_focus()
+
+
+func close_offline_menu() -> void:
+	front_menu.hide()
+	offline_overlay.hide()
+	hud_root.show()
+	_set_paused(false)
+
+
+func _set_paused(paused: bool) -> void:
+	if not paused and front_settings:
+		show_mode_menu()
+		return
+	if pause_overlay.visible and not paused:
+		main.save_options()
+	get_tree().paused = paused and not Net.online
+	pause_overlay.visible = paused
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if paused else Input.MOUSE_MODE_CAPTURED
+	if paused:
+		if player != null:
+			player.cancel_grenade()
+		mode_return_button.visible = not Net.online and not front_settings
+		resume_button.text = "Volver al menú" if front_settings else "Continuar"
+		resume_button.grab_focus()
+
+
+func _open_classes(editing: bool) -> void:
+	class_return_screen = front_menu if front_menu.visible else (offline_overlay if offline_overlay.visible else null)
+	if class_return_screen != null:
+		class_return_screen.hide()
+	class_previous_pause = get_tree().paused
+	class_previous_mouse = Input.mouse_mode
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	class_menu.open(main.classes, editing)
+
+
+func _close_classes() -> void:
+	class_menu.hide()
+	if class_return_screen != null:
+		class_return_screen.show()
+		class_return_screen = null
+	get_tree().paused = class_previous_pause
+	Input.mouse_mode = class_previous_mouse
+	if front_menu.visible:
+		front_menu.duel_button.grab_focus()
+	elif offline_overlay.visible:
+		result_class_button.grab_focus()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if class_menu.visible:
+		if event.is_action_pressed("pause"):
+			_close_classes()
+			get_viewport().set_input_as_handled()
+		return
+	if not Net.online and player != null and not player.alive and not pause_overlay.visible \
+		and not front_menu.visible and (not offline_overlay.visible or result_class_button.visible) \
+		and event is InputEventKey and event.pressed \
+		and not event.echo and event.physical_keycode == KEY_C:
+		_open_classes(false)
+		get_viewport().set_input_as_handled()
+		return
+	if main == null or main.shot_path != "" or offline_overlay.visible or front_menu.visible:
+		return
+	if event.is_action_pressed("pause"):
+		_set_paused(not pause_overlay.visible)
+		get_viewport().set_input_as_handled()
+	elif Net.online and not pause_overlay.visible and event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 ## Marcador de TAB: fondo translúcido, cabecera y 8 filas fijas que se rellenan.
@@ -229,9 +531,15 @@ func bind(p, m) -> void:
 	player.damaged.connect(_on_damaged)
 	# el jugador reemite las señales del arma activa: sobreviven al cambio de ranura
 	player.hit_confirmed.connect(_on_hit)
-	player.ammo_changed.connect(_on_ammo_changed)
 	player.weapon_changed.connect(_on_weapon_changed)
 	weapon_label.text = player.weapon.display_name()
+	for key in option_sliders:
+		var item: Array = option_sliders[key]
+		var value: float = main.options.values[key]
+		item[0].set_value_no_signal(value)
+		item[1].text = item[2] % value
+	hint_label.text += "   ·   ESC ajustes" if Net.online else "   ·   ESC pausa"
+	default_hints = hint_label.text
 
 
 func _label(parent: Control, size: int, color: Color) -> Label:
@@ -245,28 +553,13 @@ func _label(parent: Control, size: int, color: Color) -> Label:
 	return l
 
 
-## Degradado oscuro para que los números se lean sobre el arma o el suelo.
-## `from_bottom` = true oscurece abajo y se desvanece hacia arriba.
-func _panel(parent: Control, from_bottom := true) -> TextureRect:
-	var g := Gradient.new()
-	g.set_color(0, Color(0.0, 0.0, 0.0, 0.55))
-	g.set_color(1, Color(0.0, 0.0, 0.0, 0.0))
-	var t := GradientTexture2D.new()
-	t.gradient = g
-	t.fill = GradientTexture2D.FILL_LINEAR
-	t.fill_from = Vector2(0.0, 1.0 if from_bottom else 0.0)
-	t.fill_to = Vector2(0.0, 0.0 if from_bottom else 1.0)
-	t.width = 8
-	t.height = 64
-
-	var tr := TextureRect.new()
-	tr.texture = t
-	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	tr.stretch_mode = TextureRect.STRETCH_SCALE
-	tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(tr)
-	parent.move_child(tr, 0)
-	return tr
+func _panel(parent: Control) -> Panel:
+	var panel := Panel.new()
+	panel.add_theme_stylebox_override("panel", MainMenu.surface(Color("#101921e5"), Color("#415664")))
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(panel)
+	parent.move_child(panel, 1)
+	return panel
 
 
 func _layout() -> void:
@@ -274,40 +567,46 @@ func _layout() -> void:
 	var w := vp.x
 	var h := vp.y
 
-	health_cap.position = Vector2(44, h - 172)
-	health_cap.size = Vector2(220, 24)
-	health_num.position = Vector2(40, h - 156)
-	health_num.size = Vector2(240, 80)
+	health_panel.position = Vector2(36, h - 151)
+	health_panel.size = Vector2(200, 107)
+	health_cap.position = Vector2(54, h - 141)
+	health_cap.size = Vector2(161, 23)
+	health_num.position = Vector2(54, h - 125)
+	health_num.size = Vector2(165, 61)
+	hp_bar_bg.position = Vector2(54, h - 60)
+	hp_bar_bg.size = Vector2(HEALTH_WIDTH, 5)
+	hp_bar.position = hp_bar_bg.position
+	hp_bar.size = hp_bar_bg.size
 
-	health_panel.position = Vector2(0, h - 240)
-	health_panel.size = Vector2(380, 240)
+	stamina_label.position = Vector2(54, h - 52)
+	stamina_label.size = Vector2(150, 17)
+	stamina_track.position = Vector2(54, h - 32)
+	stamina_track.size = Vector2(HEALTH_WIDTH, 4)
+	stamina_bar.position = stamina_track.position
+	stamina_bar.size = stamina_track.size
 
-	hp_bar_bg.position = Vector2(44, h - 78)
-	hp_bar_bg.size = Vector2(250, 10)
-	hp_bar.position = Vector2(44, h - 78)
-	hp_bar.size = Vector2(250, 10)
+	ammo_panel.position = Vector2(w - 257, h - 151)
+	ammo_panel.size = Vector2(221, 107)
+	weapon_label.position = Vector2(w - 240, h - 143)
+	weapon_label.size = Vector2(184, 23)
+	ammo_cap.position = Vector2(w - 242, h - 68)
+	ammo_cap.size = Vector2(186, 18)
+	ammo_num.position = Vector2(w - 242, h - 130)
+	ammo_num.size = Vector2(186, 62)
+	reload_bar.position = Vector2(w - 236, h - 51)
+	reload_bar.size = Vector2(179, 3)
+	reload_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	weapon_label.position = Vector2(w - 284, h - 198)
-	weapon_label.size = Vector2(240, 20)
-
-	ammo_cap.position = Vector2(w - 284, h - 172)
-	ammo_cap.size = Vector2(240, 24)
-	ammo_num.position = Vector2(w - 284, h - 156)
-	ammo_num.size = Vector2(240, 80)
-
-	ammo_panel.position = Vector2(w - 380, h - 240)
-	ammo_panel.size = Vector2(380, 240)
-
-	top_panel.position = Vector2(0, 0)
-	top_panel.size = Vector2(w, 130)
+	top_panel.position = Vector2(w * 0.5 - 420, 18)
+	top_panel.size = Vector2(840, 76)
 
 	radar.position = Vector2(26, 54)
 	radar.size = Vector2(168, 168)
 
 	wave_label.position = Vector2(w * 0.5 - 250, 20)
 	wave_label.size = Vector2(500, 36)
-	score_label.position = Vector2(w * 0.5 - 250, 56)
-	score_label.size = Vector2(500, 26)
+	score_label.position = Vector2(w * 0.5 - 410, 56)
+	score_label.size = Vector2(820, 26)
 
 	announce_label.position = Vector2(w * 0.5 - 450, h * 0.24)
 	announce_label.size = Vector2(900, 90)
@@ -353,26 +652,77 @@ func _layout() -> void:
 	killfeed_box.size = Vector2(500, 200)
 
 	crosshair.position = Vector2(w * 0.5 - 40, h * 0.5 - 40)
+	interact_hint.position = Vector2(w * 0.5 - 290, h * 0.73)
+	interact_hint.size = Vector2(580, 36)
 
 
 func _process(delta: float) -> void:
-	if player == null:
+	if player == null or get_tree().paused:
 		return
+
+	scope_overlay.visible = player.scope_active()
 
 	var hp := clampf(player.health, 0.0, player.MAX_HEALTH)
 	health_num.text = str(int(round(hp)))
-	hp_bar.size.x = 250.0 * (hp / player.MAX_HEALTH)
-	hp_bar.color = Color(0.85, 0.22, 0.12) if hp > 35.0 else Color(1.0, 0.15, 0.08)
+	hp_bar.size.x = HEALTH_WIDTH * (hp / player.MAX_HEALTH)
+	hp_bar.color = MainMenu.ACCENT if hp > 35.0 else Color("#ff6e54")
+
+	var show_stamina: bool = player.alive and (player.stamina < 0.999 or player.sprinting or player.sprint_exhausted)
+	stamina_label.visible = show_stamina
+	stamina_track.visible = show_stamina
+	stamina_bar.visible = show_stamina
+	if show_stamina:
+		health_panel.size.y = 129.0
+		stamina_label.text = "SUELTA SHIFT" if player.sprint_exhausted and player.stamina >= 0.25 else "STAMINA"
+		stamina_bar.size.x = HEALTH_WIDTH * player.stamina
+		stamina_bar.color = Color("#ff7a61") if player.sprint_exhausted else Color("#ffc87d")
+	else:
+		health_panel.size.y = 107.0
 
 	var w = player.weapon
 	if w != null:
-		ammo_num.text = str(w.ammo)
+		reload_bar.visible = player.alive and w.reloading
+		ammo_cap.text = "RECARGANDO" if reload_bar.visible else "MUNICIÓN"
+		if not Net.online and not reload_bar.visible:
+			var grenade_name := "FRAG" if player.grenade_kind == 0 else "ATURD."
+			ammo_cap.text = "G · %s ×%d" % [grenade_name, player.grenade_count]
+		if reload_bar.visible:
+			reload_bar.value = w.reload_progress()
+		ammo_num.text = "—" if w.data.melee else str(w.ammo)
+		var low_ammo := mini(5, maxi(1, floori(w.data.mag * 0.2)))
 		ammo_num.add_theme_color_override("font_color",
-			Color(1.0, 0.25, 0.15) if w.ammo <= 5 else Color(0.98, 0.82, 0.42))
+			Color("#ff947b") if not w.data.melee and w.ammo <= low_ammo else MainMenu.TEXT)
 
-	if main != null:
-		wave_label.text = "OLEADA %d" % main.wave
-		score_label.text = "SCORE %d" % main.score
+	var local_team: bool = main != null and main.team_match != null and main.team_match.active
+	var tab := force_board or Input.is_action_pressed("scoreboard")
+	team_hud.update_match(main.team_match if main != null else null, tab, delta)
+	wave_label.visible = not local_team and not Net.online
+	score_label.visible = not local_team and not Net.online
+	top_panel.visible = not local_team
+	if local_team:
+		interact_hint.hide()
+	elif main != null:
+		var operation = main.operation
+		if main.practice != null and main.practice.active:
+			wave_label.text = "CAMPO DE TIRO   ·   C clases   E accesorio   X limpiar"
+			score_label.text = main.practice.status()
+			interact_hint.hide()
+		elif operation != null and operation.active:
+			wave_label.text = "%s   %d/3" % [operation.title.to_upper(), operation.stage + 1]
+			var next: String = operation.objectives[operation.stage]
+			var count: int = main.alive_enemies
+			score_label.text = "%s   ·   %d %s" % [next, count, "HOSTIL" if count == 1 else "HOSTILES"]
+			interact_hint.visible = operation.can_interact and main.alive_enemies == 0
+			interact_hint.text = "E   ·   " + operation.actions[operation.stage]
+		elif main.exploring:
+			wave_label.text = main.TOWN_NAME if main.map_id == main.TOWN_MAP else "EXPLORACIÓN"
+			score_label.text = ""
+			interact_hint.hide()
+		else:
+			wave_label.text = "OLEADA %d" % main.wave if main.wave > 0 else "PREPÁRATE"
+			var remaining: int = main.alive_enemies + main.spawn_queue.size()
+			score_label.text = "%d PUNTOS   ·   %d RESTANTES" % [main.score, remaining]
+			interact_hint.hide()
 
 	# el ping se refresca 4 veces por segundo: no hace falta más y así no
 	# reconstruimos el texto en cada frame.
@@ -402,6 +752,10 @@ func _process(delta: float) -> void:
 	hit_alpha = move_toward(hit_alpha, 0.0, delta * 5.0)
 	damage_alpha = move_toward(damage_alpha, 0.0, delta * 2.2)
 	damage_rect.color.a = damage_alpha
+	for i in range(damage_sources.size() - 1, -1, -1):
+		damage_sources[i].life -= delta
+		if damage_sources[i].life <= 0.0:
+			damage_sources.remove_at(i)
 
 	# el aviso grande se oculta con el marcador: si no, se pisa con el título
 	announce_label.visible = not show_board
@@ -411,6 +765,11 @@ func _process(delta: float) -> void:
 
 	death_label.visible = not player.alive
 	death_sub.visible = not player.alive
+	if death_sub.visible and main != null:
+		var seconds: float = main.team_match.members[0].respawn_in if local_team else main.respawn_timer
+		death_sub.text = "Reaparición en %d s" % maxi(1, ceili(seconds))
+		if not Net.online:
+			death_sub.text += "   ·   C Cambiar clase"
 
 	if hint_t > 0.0:
 		hint_t -= delta
@@ -431,8 +790,33 @@ func _process(delta: float) -> void:
 		radar.queue_redraw()
 
 
-func _on_damaged(amount: float) -> void:
-	damage_alpha = clampf(damage_alpha + 0.18 + amount * 0.006, 0.0, 0.6)
+func _on_damaged(amount: float, source: Vector3) -> void:
+	damage_alpha = clampf(damage_alpha + 0.12 + amount * 0.005, 0.0, 0.48)
+	if source.is_finite():
+		if damage_sources.size() >= 3:
+			damage_sources.pop_front()
+		damage_sources.append({"position": source, "life": 0.82})
+
+
+func clear_damage() -> void:
+	damage_sources.clear()
+	damage_alpha = 0.0
+	hit_alpha = 0.0
+	damage_rect.color.a = 0.0
+	announce_t = 0.0
+	announce_label.modulate.a = 0.0
+	interact_hint.hide()
+	death_label.hide()
+	death_sub.hide()
+
+
+func reset_round_ui(duel: bool) -> void:
+	for item in killfeed_box.get_children():
+		killfeed_box.remove_child(item)
+		item.queue_free()
+	hint_label.text = "TAB marcador   ·   ESC pausa" if duel else default_hints
+	hint_t = 6.0 if duel else 11.0
+
 
 
 func _on_hit(headshot: bool) -> void:
@@ -444,10 +828,6 @@ func _on_hit(headshot: bool) -> void:
 
 func _on_weapon_changed(_index: int) -> void:
 	weapon_label.text = player.weapon.display_name()
-
-
-func _on_ammo_changed(_mag: int, _reserve: int) -> void:
-	pass
 
 
 func announce(text: String, duration := 2.4) -> void:
@@ -517,6 +897,20 @@ func set_score(text: String) -> void:
 
 
 ## Últimas bajas, arriba a la derecha. Se desvanecen solas.
+func team_feed(killer: String, victim: String, team: int) -> void:
+	while killfeed_box.get_child_count() >= 5:
+		var old := killfeed_box.get_child(0)
+		killfeed_box.remove_child(old)
+		old.queue_free()
+	var label := _label(killfeed_box, 18, TeamHud.COLORS[team])
+	label.text = "%s   ›   %s" % [killer, victim]
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	var tween := label.create_tween()
+	tween.tween_interval(3.0)
+	tween.tween_property(label, "modulate:a", 0.0, 0.35)
+	tween.tween_callback(label.queue_free)
+
+
 func killfeed(killer: int, victim: int) -> void:
 	var l := _label(killfeed_box, 20, Color(0.88, 0.92, 0.96))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
@@ -584,19 +978,32 @@ func render_radar(rc: Control) -> void:
 
 
 func render_crosshair(ci: Control) -> void:
+	if player == null or player.weapon == null or not player.alive:
+		return
 	var c := Vector2(40, 40)
-	var ads: float = player.ads if player != null else 0.0
-	var gap := 5.0
-	if player != null and player.weapon != null:
-		gap = clampf(4.0 + player.weapon.get_spread() * 850.0, 4.0, 26.0)
-	var ln := 7.0
-	var col := Color(1, 1, 1, 0.85 * (1.0 - ads * 0.9))
+	for hit in damage_sources:
+		var world_dir: Vector3 = hit.position - player.global_position
+		var local_dir: Vector3 = player.global_basis.inverse() * world_dir
+		if Vector2(local_dir.x, local_dir.z).length_squared() < 0.01:
+			continue
+		var angle := Vector2(local_dir.x, local_dir.z).angle()
+		var opacity := minf(hit.life * 2.0, 1.0)
+		ci.draw_arc(c, 113.0, angle - 0.24, angle + 0.24, 14, Color(0.10, 0.02, 0.01, opacity), 12.0, true)
+		ci.draw_arc(c, 113.0, angle - 0.23, angle + 0.23, 14, Color(1.0, 0.23, 0.13, opacity), 6.0, true)
+	var ads: float = player.ads
+	if ads < 0.999 and not player.weapon.reloading and not player.grenade_busy() and not player.scope_active():
+		if player.weapon.data.melee:
+			ci.draw_circle(c, 2.0, Color(1, 1, 1, 0.80))
+		else:
+			var gap := clampf(4.0 + player.weapon.get_spread() * 850.0, 4.0, 26.0)
+			var ln := 7.0
+			var col := Color(1, 1, 1, 0.85 * (1.0 - ads))
 
-	ci.draw_line(c + Vector2(-gap - ln, 0), c + Vector2(-gap, 0), col, 2.0)
-	ci.draw_line(c + Vector2(gap, 0), c + Vector2(gap + ln, 0), col, 2.0)
-	ci.draw_line(c + Vector2(0, -gap - ln), c + Vector2(0, -gap), col, 2.0)
-	ci.draw_line(c + Vector2(0, gap), c + Vector2(0, gap + ln), col, 2.0)
-	ci.draw_circle(c, 1.4, Color(1, 1, 1, 0.7 * (1.0 - ads * 0.9)))
+			ci.draw_line(c + Vector2(-gap - ln, 0), c + Vector2(-gap, 0), col, 2.0)
+			ci.draw_line(c + Vector2(gap, 0), c + Vector2(gap + ln, 0), col, 2.0)
+			ci.draw_line(c + Vector2(0, -gap - ln), c + Vector2(0, -gap), col, 2.0)
+			ci.draw_line(c + Vector2(0, gap), c + Vector2(0, gap + ln), col, 2.0)
+			ci.draw_circle(c, 1.4, Color(1, 1, 1, 0.7 * (1.0 - ads)))
 
 	if hit_alpha > 0.01:
 		var hc := Color(1.0, 0.35, 0.2, hit_alpha) if hit_headshot else Color(1.0, 0.92, 0.45, hit_alpha)

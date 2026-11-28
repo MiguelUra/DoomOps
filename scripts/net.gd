@@ -41,6 +41,7 @@ var elected := false
 var resume_mode := ""
 var resume_ip := ""
 var resume_port := 0
+var resume_map := ""
 
 var probe_server: ENetConnection
 var probe_port := 0

@@ -1,0 +1,98 @@
+extends CharacterBody3D
+
+var shooter: Node3D
+var match_state
+var kind := 0
+var fuse := 1.4
+var model := MeshInstance3D.new()
+var spin := Vector3(7.0, 3.0, -5.0)
+
+
+func _ready() -> void:
+	add_to_group("thrown_grenades")
+	collision_layer = 0
+	collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var sphere := SphereShape3D.new()
+	sphere.radius = 0.12
+	shape.shape = sphere
+	add_child(shape)
+	model.name = "GranadaEnVuelo"
+	add_child(model)
+
+
+func set_visual(source: MeshInstance3D, aim_basis: Basis) -> void:
+	model.mesh = source.mesh
+	model.material_override = source.material_override
+	model.basis = aim_basis * source.basis
+	# La malla empieza cerca de la mano y converge al centro de la colisión.
+	model.position = aim_basis * Vector3(source.position.x, source.position.y, -0.27)
+	model.scale = Vector3.ONE * 1.65
+
+
+func _physics_process(delta: float) -> void:
+	fuse -= delta
+	if fuse <= 0.0:
+		_detonate()
+		return
+	velocity.y -= 16.0 * delta
+	model.position = model.position.move_toward(Vector3.ZERO, delta * 2.5)
+	model.rotate_object_local(Vector3.RIGHT, spin.x * delta)
+	model.rotate_object_local(Vector3.UP, spin.y * delta)
+	model.rotate_object_local(Vector3.FORWARD, spin.z * delta)
+	var impact := move_and_collide(velocity * delta)
+	if impact:
+		velocity = velocity.bounce(impact.get_normal()) * 0.48
+		spin *= 0.70
+
+
+func _detonate() -> void:
+	set_physics_process(false)
+	var radius := 6.0 if kind == 0 else 7.5
+	Sfx.play_at("frag" if kind == 0 else "stun", global_position, -1.0)
+	if is_instance_valid(shooter):
+		if match_state.active:
+			if not match_state.finished:
+				for member in match_state.members:
+					if member.team != 0 and match_state.elapsed >= member.protected_until:
+						_affect(member.unit, radius)
+		else:
+			for enemy in get_tree().get_nodes_in_group("offline_enemies"):
+				_affect(enemy, radius)
+	var effect := MeshInstance3D.new()
+	var mesh := SphereMesh.new()
+	mesh.radial_segments = 16
+	mesh.rings = 8
+	effect.mesh = mesh
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var tint := Color("#ff9c46") if kind == 0 else Color("#88edff")
+	material.albedo_color = Color(tint, 0.27)
+	effect.material_override = material
+	for child in get_children():
+		child.queue_free()
+	add_child(effect)
+	var tween := create_tween().set_parallel()
+	tween.tween_property(effect, "scale", Vector3.ONE * radius * 2.0, 0.24)
+	tween.tween_property(material, "albedo_color", Color(tint, 0.0), 0.24)
+	tween.chain().tween_callback(queue_free)
+
+
+func _affect(target, radius: float) -> void:
+	if not is_instance_valid(target) or not target.alive:
+		return
+	var point: Vector3 = target.global_position + Vector3.UP
+	var origin := global_position + Vector3.UP * 0.13
+	var distance := origin.distance_to(point)
+	if distance >= radius:
+		return
+	var sight := PhysicsRayQueryParameters3D.create(origin, point, 1)
+	if not get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+		return
+	if kind == 1:
+		target.stun_time = maxf(target.stun_time, lerpf(0.7, 2.5, 1.0 - distance / radius))
+	elif match_state.active:
+		match_state.damage_actor(target, shooter, lerpf(12.0, 100.0, 1.0 - distance / radius), point)
+	else:
+		target.take_damage(lerpf(12.0, 100.0, 1.0 - distance / radius), point)

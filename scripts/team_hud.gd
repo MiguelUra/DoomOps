@@ -1,0 +1,157 @@
+extends Control
+
+const TeamMatch := preload("res://scripts/team_match.gd")
+const UI := preload("res://scripts/main_menu.gd")
+const COLORS := [Color("#7fe1de"), Color("#ff987c")]
+const SURFACE := Color("#101921ed")
+const STROKE := Color("#3e5664")
+
+var clock: Label
+var goal: Label
+var objective: Label
+var digits: Array[Label] = []
+var meters: Array[ProgressBar] = []
+var board: PanelContainer
+var entries: Array[Label] = []
+var refresh_in := 0.0
+
+
+func _ready() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ticker := PanelContainer.new()
+	ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticker.add_theme_stylebox_override("panel", UI.surface(SURFACE, STROKE))
+	add_child(ticker)
+	_place(ticker, Vector2(0.5, 0), Vector2(-224, 18), Vector2(448, 76))
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 19)
+	ticker.add_child(line)
+	_score(line, TeamMatch.TEAM_NAMES[0], COLORS[0])
+	var timing := VBoxContainer.new()
+	timing.custom_minimum_size.x = 80
+	timing.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_child(timing)
+	clock = _label(timing, "08:00", 26, UI.TEXT)
+	goal = _label(timing, "A %d" % TeamMatch.SCORE_LIMIT, 13, UI.MUTED)
+	_score(line, TeamMatch.TEAM_NAMES[1], COLORS[1])
+	objective = Label.new()
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective.add_theme_font_size_override("font_size", 18)
+	objective.add_theme_color_override("font_color", Color("#ffd083"))
+	objective.add_theme_color_override("font_shadow_color", Color.BLACK)
+	objective.add_theme_constant_override("shadow_offset_y", 2)
+	add_child(objective)
+	_place(objective, Vector2(0.5, 0), Vector2(-250, 95), Vector2(500, 32))
+
+	board = PanelContainer.new()
+	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	board.add_theme_stylebox_override("panel", UI.surface(Color("#0d151df7"), STROKE, 9))
+	add_child(board)
+	_place(board, Vector2(0.5, 0.5), Vector2(-371, -186), Vector2(742, 372))
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 14)
+	board.add_child(content)
+	var rows := HBoxContainer.new()
+	rows.add_theme_constant_override("separation", 30)
+	content.add_child(rows)
+	for team in 2:
+		var column := VBoxContainer.new()
+		column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		column.add_theme_constant_override("separation", 1)
+		rows.add_child(column)
+		_label(column, TeamMatch.TEAM_NAMES[team], 25, COLORS[team])
+		for i in 7:
+			var background := PanelContainer.new()
+			background.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			background.custom_minimum_size.y = 36
+			background.add_theme_stylebox_override("panel",
+				UI.surface(Color("#2536406a") if i % 2 == 1 else Color.TRANSPARENT, Color.TRANSPARENT, 0))
+			column.add_child(background)
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 5)
+			background.add_child(row)
+			for col in 3:
+				var value: String = ["JUGADOR", "BAJAS", "MUERTES"][col] if i == 0 else ""
+				var cell := _label(row, value, 14 if i == 0 else 19,
+					UI.MUTED if i == 0 else UI.TEXT)
+				cell.custom_minimum_size.x = 58 if col == 1 else 76 if col == 2 else 118
+				if col == 0:
+					cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+					cell.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+				if i != 0:
+					entries.append(cell)
+	board.hide()
+	hide()
+
+
+func _score(row: HBoxContainer, team: String, tint: Color) -> void:
+	var column := VBoxContainer.new()
+	column.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	column.add_theme_constant_override("separation", 1)
+	row.add_child(column)
+	_label(column, team, 14, tint)
+	digits.append(_label(column, "0", 32, UI.TEXT))
+	var meter := ProgressBar.new()
+	meter.max_value = TeamMatch.SCORE_LIMIT
+	meter.custom_minimum_size.y = 4
+	meter.show_percentage = false
+	meter.add_theme_stylebox_override("background", UI.surface(Color("#283a45"), Color.TRANSPARENT, 0))
+	meter.add_theme_stylebox_override("fill", UI.surface(tint, Color.TRANSPARENT, 0))
+	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(meter)
+	meters.append(meter)
+
+
+func _label(parent: Control, value: String, pixels: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = value
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", pixels)
+	label.add_theme_color_override("font_color", tint)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+
+func _place(node: Control, anchor: Vector2, origin: Vector2, extent: Vector2) -> void:
+	node.anchor_left = anchor.x
+	node.anchor_right = anchor.x
+	node.anchor_top = anchor.y
+	node.anchor_bottom = anchor.y
+	node.offset_left = origin.x
+	node.offset_right = origin.x + extent.x
+	node.offset_top = origin.y
+	node.offset_bottom = origin.y + extent.y
+
+
+func update_match(match_state, show_roster: bool, delta: float) -> void:
+	visible = match_state != null and match_state.active
+	if not visible:
+		return
+	var limit: int = match_state.score_limit()
+	goal.text = "A %d" % limit
+	objective.visible = match_state.zone != null and not show_roster
+	if objective.visible:
+		objective.text = match_state.zone.status(match_state.game.player.camera)
+	for i in 2:
+		meters[i].max_value = limit
+		digits[i].text = str(match_state.points[i])
+		meters[i].value = match_state.points[i]
+	var seconds: int = ceili(match_state.remaining)
+	clock.text = "%02d:%02d" % [seconds / 60, seconds % 60]
+	if show_roster and not board.visible:
+		refresh_in = 0.0
+	board.visible = show_roster
+	if not show_roster:
+		return
+	refresh_in -= delta
+	if refresh_in > 0.0:
+		return
+	refresh_in = 0.18
+	for i in match_state.members.size():
+		var member = match_state.members[i]
+		entries[i * 3].text = member.label
+		entries[i * 3 + 1].text = str(member.kills)
+		entries[i * 3 + 2].text = str(member.deaths)
+		entries[i * 3].add_theme_color_override("font_color", COLORS[member.team])

@@ -29,8 +29,18 @@ func _ready() -> void:
 	streams["hurt"] = _gen_hurt()
 	streams["enemy_shot"] = _gen_enemy_shot()
 	streams["enemy_die"] = _gen_enemy_die()
+	streams["runner"] = _gen_runner()
 	streams["step"] = _gen_step()
 	streams["pickup"] = _gen_pickup()
+	streams["pistol_shot"] = _gen_shot(1.52, 36.0, 0.58)
+	streams["shotgun_shot"] = _gen_shot(0.78, 16.0, 1.05)
+	streams["sniper_shot"] = _gen_shot(0.63, 14.0, 1.1)
+	streams["frag"] = _gen_shot(0.45, 9.0, 1.12)
+	streams["stun"] = _gen_click(0.18, 1800.0)
+	streams["knife_swing"] = _wav(func(t: float) -> float:
+		var wave := sin(PI * t / 0.19)
+		return _rng.randf_range(-1.0, 1.0) * wave * wave * 0.25,
+		0.19)
 
 	for i in POOL_2D:
 		var p := AudioStreamPlayer.new()
@@ -107,16 +117,16 @@ func _wav(build: Callable, seconds: float) -> AudioStreamWAV:
 	return s
 
 
-func _gen_shot() -> AudioStreamWAV:
+func _gen_shot(tone := 1.0, decay := 26.0, weight := 0.8) -> AudioStreamWAV:
 	var state := { "lp": 0.0 }
 	var cb := func(t: float) -> float:
-		var env: float = exp(-t * 26.0)
+		var env: float = exp(-t * decay)
 		var crack: float = exp(-t * 220.0)
 		var n := _rng.randf_range(-1.0, 1.0)
 		state.lp = lerpf(state.lp, n, 0.55)
 		var f: float = lerpf(170.0, 52.0, minf(t / 0.16, 1.0))
-		var body: float = sin(TAU * f * t)
-		return tanh((state.lp * env * 0.9 + body * env * 0.8 + n * crack * 0.7) * 2.2)
+		var body: float = sin(TAU * f * t * tone)
+		return tanh((state.lp * env * 0.9 + body * env * weight + n * crack * 0.7) * 2.2)
 	return _wav(cb, 0.30)
 
 
@@ -195,6 +205,14 @@ func _gen_enemy_die() -> AudioStreamWAV:
 			thud = 0.0
 		return tanh((voice * env + state.lp * env * 0.30 + thud * 0.7) * 1.4)
 	return _wav(cb, 0.55)
+
+
+func _gen_runner() -> AudioStreamWAV:
+	var cb := func(t: float) -> float:
+		var envelope := minf(t * 60.0, 1.0) * exp(-t * 8.0)
+		var phase := TAU * (158.0 * t - 145.0 * t * t)
+		return tanh(sin(phase) + sin(phase * 2.7) * 0.4) * envelope * 0.65
+	return _wav(cb, 0.28)
 
 
 func _gen_step() -> AudioStreamWAV:

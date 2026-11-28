@@ -5,13 +5,14 @@ extends CharacterBody3D
 ## cuando entre el netcode.
 
 signal died
-signal damaged(amount: float)
+signal damaged(amount: float, source: Vector3)
 signal health_changed(hp: float, max_hp: float)
 ## Reemitidos por el arma activa: el HUD se conecta al jugador, no a un arma.
 signal ammo_changed(mag: int, reserve: int)
 signal hit_confirmed(headshot: bool)
 signal weapon_changed(index: int)
 
+const MapLighting := preload("res://scripts/map_lighting.gd")
 const ProcGen := preload("res://scripts/procgen.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
 const ViewmodelScript := preload("res://scripts/viewmodel.gd")
@@ -33,7 +34,7 @@ const MOUSE_SENS := 0.0022
 
 # --- salud
 const MAX_HEALTH := 100.0
-const REGEN_DELAY := 4.5
+const REGEN_DELAY := 3.0
 const REGEN_RATE := 22.0
 
 var health := MAX_HEALTH
@@ -42,6 +43,7 @@ var invuln := 0.0
 
 # --- red
 var is_local := true
+var net_spawn_ready := true
 var net_id := 1
 ## Estados recibidos del remoto: {t, pos, yaw, hp, alive}. Se renderiza con
 ## ~100 ms de retraso interpolando entre los dos que rodean ese instante.
@@ -61,15 +63,20 @@ var switch_t := 0.0
 const SWITCH_TIME := 0.32
 
 var ads := 0.0
+var base_fov := 80.0
+var mouse_sensitivity_scale := 1.0
 var force_ads := false
 var demo_move := false
 var net_log := false
 var net_log_t := 0.0
 var recoil := Vector2.ZERO
+var recoil_pending := Vector2.ZERO
+var recoil_hold_left := 0.0
+var look_sway := Vector2.ZERO
+var weapon_sway := Vector2.ZERO
 var view_kick := 0.0
-var shake := 0.0
 var bob_time := 0.0
-var last_damage_at := -100.0
+var regen_wait := 0.0
 var respawn_pos := Vector3.ZERO
 var spawn_yaw := 0.0
 var step_t := 0.0
@@ -79,10 +86,38 @@ var vm_layer: CanvasLayer
 var vm_view: SubViewport
 var vm_rect: TextureRect
 var viewmodel
-var gun_ads: TextureRect
-var flash: TextureRect
+var viewmodels: Array[Node3D] = []
+var view_casings: Node3D
+const SPRINT_SECONDS := 5.0
+const STAMINA_RECOVERY := 3.5
+const STAMINA_DELAY := 0.9
+const SLOT_ACTIONS := ["slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "slot_7", "slot_8", "slot_9", "slot_10"]
+
+var stamina := 1.0
+var stamina_wait := 0.0
+var sprint_exhausted := false
+var sprinting := false
+var sprint_pose := 0.0
+var previous_slot := 1
 var muzzle_light: OmniLight3D
 var flash_t := 0.0
+
+
+const Classes := preload("res://scripts/loadout_classes.gd")
+const Grenade := preload("res://scripts/grenade.gd")
+var class_slots: Array[int] = []
+var grenade_kind := 0
+var grenade_count := 0
+
+const GRENADE_PREP_TIME := 0.40
+const GRENADE_THROW_TIME := 0.34
+const GRENADE_RELEASE_FRAME := 0.12
+enum GrenadePhase { IDLE, PREP, HELD, THROW }
+var grenade_phase := GrenadePhase.IDLE
+var grenade_pose: Node3D
+var grenade_anim_time := 0.0
+var grenade_release_requested := false
+var grenade_released := false
 
 
 func _ready() -> void:
@@ -116,31 +151,30 @@ func _ready() -> void:
 	camera.far = 600.0
 	head.add_child(camera)
 
-	muzzle_light = OmniLight3D.new()
-	muzzle_light.position = Vector3(0.02, -0.02, -1.3)
-	muzzle_light.light_color = Color(1.0, 0.75, 0.35)
-	muzzle_light.light_energy = 0.0
-	muzzle_light.omni_range = 9.0
-	muzzle_light.shadow_enabled = false
-	camera.add_child(muzzle_light)
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility":
+		muzzle_light = OmniLight3D.new()
+		muzzle_light.position = Vector3(0.02, -0.02, -1.3)
+		muzzle_light.light_color = Color(1.0, 0.75, 0.35)
+		muzzle_light.light_energy = 0.0
+		muzzle_light.omni_range = 9.0
+		muzzle_light.shadow_enabled = false
+		camera.add_child(muzzle_light)
 
 	_build_viewmodel()
 
-	for i in 2:
+	for preset in WeaponScript.loadout(not Net.online):
 		var w := WeaponScript.new()
 		w.player = self
 		w.camera = camera
-		w.data = WeaponScript.rifle_data() if i == 0 else WeaponScript.smg_data()
+		w.data = preset
 		w.hit_confirmed.connect(func(headshot: bool): hit_confirmed.emit(headshot))
 		w.ammo_changed.connect(func(mag: int, res: int):
 			if w == weapon:
 				ammo_changed.emit(mag, res))
 		add_child(w)
-		w.set_process(false)
 		weapons.append(w)
 	weapon = weapons[0]
 	weapon.set_process(true)
-	_apply_weapon_textures()
 
 	respawn_pos = position
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -159,6 +193,7 @@ func _build_remote() -> void:
 	net_sprite.alpha_cut = SpriteBase3D.ALPHA_CUT_DISCARD
 	net_sprite.double_sided = true
 	add_child(net_sprite)
+	MapLighting.contact(self)
 
 	var tag := Label3D.new()
 	tag.text = "J%d" % net_id
@@ -188,8 +223,7 @@ func _build_viewmodel() -> void:
 	vm_view = SubViewport.new()
 	vm_view.own_world_3d = true
 	vm_view.transparent_bg = true
-	vm_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	vm_view.size = get_viewport().get_visible_rect().size
+	vm_view.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	root.add_child(vm_view)
 
 	var vm_cam := Camera3D.new()
@@ -198,10 +232,25 @@ func _build_viewmodel() -> void:
 	vm_cam.far = 8.0
 	vm_cam.current = true
 	vm_view.add_child(vm_cam)
+	view_casings = preload("res://scripts/viewmodel_casings.gd").new()
+	vm_cam.add_child(view_casings)
 
-	viewmodel = ViewmodelScript.new()
-	vm_cam.add_child(viewmodel)
-	viewmodel.setup(false)
+	var arms := preload("res://scripts/viewmodel_arms.gd").new()
+	vm_cam.add_child(arms)
+	arms.visible = OS.get_environment("VM_ARMS") != "0"
+	for preset in WeaponScript.loadout(not Net.online):
+		var model := ViewmodelScript.new()
+		vm_cam.add_child(model)
+		model.setup(preset.id)
+		model.bind_arms(arms)
+		model.visible = viewmodels.is_empty()
+		viewmodels.append(model)
+	viewmodel = viewmodels[0]
+	viewmodel.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
+	grenade_pose = ViewmodelScript.new()
+	vm_cam.add_child(grenade_pose)
+	grenade_pose.setup_grenade()
+	grenade_pose.bind_arms(arms)
 
 	vm_rect = TextureRect.new()
 	vm_rect.texture = vm_view.get_texture()
@@ -211,81 +260,172 @@ func _build_viewmodel() -> void:
 	vm_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(vm_rect)
 
-	# vista de puntería: se dibuja encima y aparece al apuntar
-	gun_ads = TextureRect.new()
-	gun_ads.texture = ProcGen.ads_texture()
-	gun_ads.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	gun_ads.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	gun_ads.stretch_mode = TextureRect.STRETCH_SCALE
-	gun_ads.size = Vector2(720, 540)
-	gun_ads.pivot_offset = Vector2(360, 174)
-	gun_ads.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	gun_ads.modulate.a = 0.0
-	gun_ads.visible = false
-	root.add_child(gun_ads)
-
-	flash = TextureRect.new()
-	flash.texture = ProcGen.muzzle_flash_texture()
-	flash.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	flash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	flash.stretch_mode = TextureRect.STRETCH_SCALE
-	flash.size = Vector2(240, 240)
-	flash.pivot_offset = Vector2(120, 120)
-	flash.visible = false
-	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	root.add_child(flash)
-
 	get_viewport().size_changed.connect(_layout_viewmodel)
 	_layout_viewmodel()
-
-
-## Cambia las texturas del viewmodel según el arma activa. Las genera ProcGen y
-## las cachea allí, así alternar ranuras no reconstruye el arte.
-func _apply_weapon_textures() -> void:
-	var smg: bool = weapon != null and weapon.data.id == "smg"
-	if viewmodel != null:
-		viewmodel.setup(smg)
-	gun_ads.texture = ProcGen.smg_ads_texture() if smg else ProcGen.ads_texture()
 
 
 func equip(i: int) -> void:
 	if i < 0 or i >= weapons.size() or i == slot:
 		return
-	weapons[slot].set_process(false)
+	if not class_slots.is_empty() and i not in class_slots:
+		return
+	weapons[slot].cancel_reload()
+	weapons[slot].melee_pending = false
+	weapons[slot].set_process(true)
+	previous_slot = slot
 	slot = i
 	weapon = weapons[i]
 	weapon.raise()
 	weapon.set_process(true)
 	switch_t = SWITCH_TIME
-	_apply_weapon_textures()
+	viewmodel.hide()
+	viewmodel.flash.hide()
+	viewmodel = viewmodels[slot]
+	viewmodel.pose(ads, Vector2.ZERO, 0.0, 1.0, false, 0.0)
+	viewmodel.show()
 	weapon_changed.emit(slot)
 	ammo_changed.emit(weapon.ammo, weapon.reserve)
 
 
+func visual_muzzle_position() -> Vector3:
+	if scope_active():
+		return camera.global_position - camera.global_basis.z * 0.65
+	var vm_camera := viewmodel.get_parent() as Camera3D
+	var normalized := vm_camera.unproject_position(viewmodel.flash.global_position) / Vector2(vm_view.size)
+	return camera.project_position(normalized * get_viewport().get_visible_rect().size, 0.65)
+
+
 func _layout_viewmodel() -> void:
-	var vp := get_viewport().get_visible_rect().size
-	if vm_view != null:
-		vm_view.size = vp
-	gun_ads.size = Vector2(720, 540)
-	gun_ads.pivot_offset = Vector2(360, 174)
-	gun_ads.position = vp * 0.5 - Vector2(360, 174)
+	var viewport := get_viewport()
+	var size_px := viewport.get_visible_rect().size * viewport.get_screen_transform().get_scale()
+	vm_view.size = Vector2i((size_px * 0.75).max(Vector2(2, 2)))
 
 
 # ---------------------------------------------------------------- input
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and not event.echo and event.physical_keycode == KEY_G:
+		if is_local and alive and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			if event.pressed:
+				_begin_grenade()
+			elif grenade_phase == GrenadePhase.PREP or grenade_phase == GrenadePhase.HELD:
+				grenade_release_requested = true
+			get_viewport().set_input_as_handled()
+		return
 	if not is_local or not alive:
 		return
 	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		return
 	if event is InputEventMouseMotion:
-		var sens: float = MOUSE_SENS * lerp(1.0, 0.55, ads)
-		rotate_y(-event.relative.x * sens)
-		head.rotate_x(-event.relative.y * sens)
-		head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88.0), deg_to_rad(88.0))
+		var sens: float = MOUSE_SENS * mouse_sensitivity_scale * lerp(1.0, 0.55, ads)
+		look_sway += event.relative * sens * 11.0
+		look_sway = look_sway.clamp(Vector2(-1.0, -1.0), Vector2.ONE)
+		_apply_look_delta(Vector2(-event.relative.y * sens, -event.relative.x * sens))
+
+
+func _apply_look_delta(motion: Vector2) -> void:
+	# El ratón contrarresta primero el retroceso visible en cada eje.
+	# Solo el resto ajusta la orientación base que conserva la cámara al recuperarse.
+	var correction := Vector2(_recoil_correction(motion.x, recoil.x), _recoil_correction(motion.y, recoil.y))
+	var base_motion := motion - correction
+	if not is_zero_approx(correction.x):
+		recoil_pending.x *= 1.0 - absf(correction.x / recoil.x)
+	if not is_zero_approx(correction.y):
+		recoil_pending.y *= 1.0 - absf(correction.y / recoil.y)
+	recoil += correction
+	rotate_y(base_motion.y)
+	head.rotate_x(base_motion.x)
+	head.rotation.x = clampf(head.rotation.x, deg_to_rad(-88.0), deg_to_rad(88.0))
+	_apply_recoil_rotation()
+
+
+func _recoil_correction(motion: float, offset: float) -> float:
+	if motion * offset >= 0.0:
+		return 0.0
+	return signf(motion) * minf(absf(motion), absf(offset))
 
 
 # ---------------------------------------------------------------- simulación
+
+func scope_active() -> bool:
+	return alive and weapon.data.bolt_action and ads >= 0.95 and weapon.shot_progress() >= 0.86 \
+		and not weapon.reloading and not grenade_busy() and switch_t <= 0.0
+
+
+func grenade_busy() -> bool:
+	return grenade_phase != GrenadePhase.IDLE
+
+
+func _begin_grenade() -> void:
+	if grenade_count == 0 or Net.online or grenade_busy():
+		return
+	weapon.cancel_reload()
+	grenade_phase = GrenadePhase.PREP
+	grenade_anim_time = 0.0
+	grenade_release_requested = false
+	grenade_released = false
+	viewmodel.hide()
+	viewmodel.flash.hide()
+	grenade_pose.pose_grenade(grenade_kind, 0.0, 0.0, false)
+	grenade_pose.show()
+
+
+func cancel_grenade() -> void:
+	if not grenade_busy():
+		return
+	grenade_phase = GrenadePhase.IDLE
+	grenade_pose.hide()
+	viewmodel.visible = alive
+
+
+func _update_grenade(delta: float) -> void:
+	if not grenade_busy():
+		return
+	if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		cancel_grenade()
+		return
+	match grenade_phase:
+		GrenadePhase.PREP:
+			var previous := grenade_anim_time
+			grenade_anim_time = minf(GRENADE_PREP_TIME, grenade_anim_time + delta)
+			var click_time := GRENADE_PREP_TIME * 0.64
+			if previous < click_time and grenade_anim_time >= click_time:
+				Sfx.play("mag_out", -6.0, 1.45)
+			grenade_pose.pose_grenade(grenade_kind, grenade_anim_time / GRENADE_PREP_TIME, 0.0, false)
+			if grenade_anim_time >= GRENADE_PREP_TIME:
+				grenade_phase = GrenadePhase.HELD
+		GrenadePhase.HELD:
+			if grenade_release_requested:
+				grenade_phase = GrenadePhase.THROW
+				grenade_anim_time = 0.0
+		GrenadePhase.THROW:
+			grenade_anim_time += delta
+			var launch := not grenade_released and grenade_anim_time >= GRENADE_RELEASE_FRAME
+			grenade_pose.pose_grenade(grenade_kind, 1.0,
+				clampf(grenade_anim_time / GRENADE_THROW_TIME, 0.0, 1.0), grenade_released or launch)
+			if launch:
+				_throw_grenade()
+				grenade_released = true
+			if grenade_anim_time >= GRENADE_THROW_TIME:
+				cancel_grenade()
+				switch_t = SWITCH_TIME * 0.6
+
+
+func _throw_grenade() -> void:
+	if grenade_count == 0 or Net.online:
+		return
+	var game = get_parent()
+	var grenade := Grenade.new()
+	grenade.shooter = self
+	grenade.match_state = game.team_match
+	grenade.kind = grenade_kind
+	var direction := -camera.global_basis.z
+	grenade.position = camera.global_position
+	grenade.velocity = direction * 15.0 + Vector3.UP * 2.6
+	grenade.set_visual(grenade_pose.grenade_models[grenade_kind], camera.global_basis)
+	game.add_child(grenade)
+	grenade_count -= 1
+
 
 func _physics_process(delta: float) -> void:
 	if not is_local:
@@ -294,14 +434,21 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 
-	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var captured := Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_back") \
+		if captured else Vector2.ZERO
 	if demo_move:
 		# caminata sintética para probar el netcode sin teclado (MP1)
 		var t := Time.get_ticks_msec() * 0.001
 		input_dir = Vector2(cos(t * 1.1), sin(t * 1.3)) * 0.9
 	var wish := (transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)).normalized()
 
-	var sprinting := Input.is_action_pressed("sprint") and ads < 0.15 and input_dir.y < -0.1
+	var sprint_held := captured and Input.is_action_pressed("sprint")
+	var can_run: bool = input_dir.y < -0.1 and ads < 0.15 and is_on_floor() and not weapon.reloading and not grenade_busy()
+	if captured and (Input.is_action_pressed("aim") or Input.is_action_pressed("fire") or Input.is_action_pressed("reload")):
+		can_run = false
+	sprinting = sprint_held and can_run and not sprint_exhausted and stamina > 0.0
+
 	var target_speed := WALK_SPEED
 	if ads > 0.5:
 		target_speed = ADS_SPEED
@@ -316,13 +463,29 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		if velocity.y < 0.0:
 			velocity.y = -0.5
-		if Input.is_action_just_pressed("jump"):
+		if captured and Input.is_action_just_pressed("jump"):
 			velocity.y = JUMP_VELOCITY
 	else:
 		velocity.y -= GRAVITY * delta
 
 	move_and_slide()
+	var motion := get_real_velocity()
+	_update_stamina(delta, sprinting and Vector2(motion.x, motion.z).length() > WALK_SPEED * 0.7, sprint_held)
 	_net_send(delta)
+
+
+func _update_stamina(delta: float, running: bool, held: bool) -> void:
+	if running:
+		stamina = maxf(0.0, stamina - delta / SPRINT_SECONDS)
+		stamina_wait = STAMINA_DELAY
+		if stamina == 0.0:
+			sprint_exhausted = true
+		return
+	var regen_time := maxf(0.0, delta - stamina_wait)
+	stamina_wait = maxf(0.0, stamina_wait - delta)
+	stamina = minf(1.0, stamina + regen_time / STAMINA_RECOVERY)
+	if not held and stamina >= 0.25:
+		sprint_exhausted = false
 
 
 func _process(delta: float) -> void:
@@ -334,54 +497,51 @@ func _process(delta: float) -> void:
 	if flash_t > 0.0:
 		flash_t -= delta
 		if flash_t <= 0.0:
-			flash.visible = false
-			if viewmodel != null:
-				viewmodel.flash.visible = false
-	muzzle_light.light_energy = move_toward(muzzle_light.light_energy, 0.0, delta * 55.0)
+			viewmodel.flash.hide()
+	if muzzle_light != null and muzzle_light.light_energy > 0.0:
+		muzzle_light.light_energy = move_toward(muzzle_light.light_energy, 0.0, delta * 55.0)
 
 	if not alive:
 		return
 
+	_update_grenade(delta)
 	# cambio de arma
 	switch_t = maxf(0.0, switch_t - delta)
-	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		var want := -1
-		if Input.is_action_just_pressed("slot_1"):
-			want = 0
-		elif Input.is_action_just_pressed("slot_2"):
-			want = 1
-		elif Input.is_action_just_pressed("last_weapon"):
-			want = 1 - slot
-		if want >= 0 and want != slot:
-			equip(want)
+	if not grenade_busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		for i in SLOT_ACTIONS.size():
+			if Input.is_action_just_pressed(SLOT_ACTIONS[i]):
+				if class_slots.is_empty():
+					equip(i)
+				elif i < class_slots.size():
+					equip(class_slots[i])
+				break
+		if Input.is_action_just_pressed("last_weapon"):
+			equip(previous_slot)
 
 	# recarga: la anima el viewmodel y mientras dura no se puede apuntar
 	var reloading: bool = weapon != null and weapon.reloading
 	var rp := 0.0
 	if reloading and weapon.data.reload_time > 0.0:
-		rp = clampf(1.0 - weapon.reload_t / weapon.data.reload_time, 0.0, 1.0)
+		rp = weapon.reload_progress()
 
 	# ADS
-	var aim := (Input.is_action_pressed("aim") or force_ads) and not reloading
-	ads = move_toward(ads, 1.0 if aim else 0.0, delta * 6.5)
-	camera.fov = lerp(80.0, 55.0, ads)
+	var aim: bool = (force_ads or (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED \
+		and Input.is_action_pressed("aim"))) and not weapon.data.melee and not grenade_busy() and not reloading and not sprinting and switch_t <= 0.0
+	var cycling_bolt: bool = weapon.data.bolt_action and weapon.shot_progress() < 0.86
+	ads = move_toward(ads, 1.0 if aim and not cycling_bolt else 0.0, delta * 6.5)
+	camera.fov = lerpf(base_fov, weapon.data.ads_fov * base_fov / 80.0, smoothstep(0.0, 1.0, ads))
 	head.position.y = lerp(1.62, 1.54, ads)
 
 	# regeneración (online la lleva el host y llega por rpc_hp)
-	if not Net.online and health < MAX_HEALTH \
-			and (Time.get_ticks_msec() * 0.001 - last_damage_at) > REGEN_DELAY:
-		health = minf(MAX_HEALTH, health + REGEN_RATE * delta)
-		health_changed.emit(health, MAX_HEALTH)
+	if not Net.online and health < MAX_HEALTH:
+		var heal_time := maxf(0.0, delta - regen_wait)
+		regen_wait = maxf(0.0, regen_wait - delta)
+		if heal_time > 0.0:
+			health = minf(MAX_HEALTH, health + REGEN_RATE * heal_time)
+			health_changed.emit(health, MAX_HEALTH)
 
-	# recoil + shake
-	recoil = recoil.lerp(Vector2.ZERO, minf(1.0, delta * 9.0))
-	camera.rotation.x = recoil.x
-	camera.rotation.y = recoil.y
-	shake = move_toward(shake, 0.0, delta * 4.0)
-	camera.position = Vector3(
-		sin(bob_time * 2.1) * shake * 0.03,
-		cos(bob_time * 2.7) * shake * 0.02,
-		0.0)
+	# Retroceso de cámara. El impulso del arma se anima por separado.
+	_advance_recoil(delta)
 
 	# bob del viewmodel
 	var horizontal := Vector2(velocity.x, velocity.z).length()
@@ -400,30 +560,21 @@ func _process(delta: float) -> void:
 	else:
 		step_t = maxf(step_t, 1.2)
 
-	view_kick = move_toward(view_kick, 0.0, delta * 7.0)
+	view_kick *= exp(-delta * (weapon.data.recoil_recovery + 7.0))
+	var strafe := velocity.dot(global_basis.x) / WALK_SPEED
+	var sway_target := look_sway + Vector2(strafe * 0.40, 0.0)
+	weapon_sway = weapon_sway.lerp(sway_target.clamp(Vector2(-1.0, -1.0), Vector2.ONE),
+		1.0 - exp(-delta * 15.0))
+	look_sway *= exp(-delta * 24.0)
 
 	var bob := Vector2(sin(bob_time) * bob_amp, absf(cos(bob_time)) * bob_amp * 0.7)
 	# bob en metros (el viewmodel 3D vive en el espacio de la cámara)
 	var bob_m := bob * 0.0013 * (1.0 - ads * 0.85)
 
-	# Al apuntar, el arma 3D baja fuera de cuadro y entra la vista por la óptica.
-	var ads_k := clampf((ads - 0.30) / 0.45, 0.0, 1.0)
-	viewmodel.visible = alive and ads_k < 0.72
-	viewmodel.pose(ads_k, bob_m, view_kick, switch_t / SWITCH_TIME, reloading, rp)
-	vm_rect.visible = viewmodel.visible
-	gun_ads.visible = ads_k > 0.002
-	gun_ads.modulate.a = ads_k
-	gun_ads.scale = Vector2.ONE * lerp(1.07, 1.0, ads_k)
-
-	# fogonazo: sprite 3D en la boca del cañón o destello 2D en la óptica
-	var fs := randf_range(0.85, 1.15)
-	if ads_k < 0.5:
-		flash.visible = false
-	else:
-		var vp := get_viewport().get_visible_rect().size
-		flash.position = vp * 0.5 - flash.size * 0.5 * fs
-		flash.rotation = randf_range(-0.15, 0.15)
-		flash.scale = Vector2.ONE * fs
+	sprint_pose = move_toward(sprint_pose, 1.0 if sprinting else 0.0, delta * 7.0)
+	vm_rect.visible = not scope_active()
+	viewmodel.pose(ads, bob_m, view_kick, switch_t / SWITCH_TIME, reloading, rp,
+		reloading and weapon.ammo == 0, sprint_pose, weapon.shot_progress(), weapon.ammo == 0, not grenade_busy(), weapon_sway)
 
 
 # ---------------------------------------------------------------- red
@@ -431,7 +582,7 @@ func _process(delta: float) -> void:
 ## 20 Hz de envío: suficiente para un rifle hitscan con interpolación del lado
 ## receptor. Todavía sin predicción del jugador local (llega en MP1b).
 func _net_send(delta: float) -> void:
-	if not Net.is_ready():
+	if not net_spawn_ready or not Net.is_ready():
 		return
 	net_accum += delta
 	if net_accum < NET_SEND_INTERVAL:
@@ -518,13 +669,12 @@ func report_player_hit(amount: float, hit_pos: Vector3, _headshot: bool, shooter
 
 ## Salud autoritativa que llega del host. Solo la víctima reproduche el daño;
 ## el resto de peers solo actualiza el número (y el sprite si cae a 0).
-func apply_net_health(value: float) -> void:
+func apply_net_health(value: float, source := Vector3.INF) -> void:
 	var prev := health
 	health = value
 	if is_local:
 		if value < prev:
-			last_damage_at = Time.get_ticks_msec() * 0.001
-			damaged.emit(prev - value)
+			damaged.emit(prev - value, source)
 			Sfx.play("hurt", -8.0, randf_range(0.94, 1.06))
 		health_changed.emit(maxf(health, 0.0), MAX_HEALTH)
 		if health <= 0.0 and alive:
@@ -537,38 +687,84 @@ func apply_net_health(value: float) -> void:
 # ---------------------------------------------------------------- combate
 
 func add_recoil(pitch: float, yaw: float) -> void:
-	recoil.x += pitch
-	recoil.y += yaw
-	recoil.x = clampf(recoil.x, -0.45, 0.45)
-	recoil.y = clampf(recoil.y, -0.25, 0.25)
+	var impulse := Vector2(pitch, yaw)
+	recoil += impulse * 0.58
+	recoil_pending += impulse * 0.42
+	# Un disparo nuevo prolonga el asentamiento lento durante la ráfaga.
+	recoil_hold_left = minf(0.11, 60.0 / weapon.data.rpm * 0.92)
+	_apply_recoil_rotation()
+
+
+func _advance_recoil(delta: float) -> void:
+	var rate: float = weapon.data.recoil_recovery
+	var held := minf(delta, recoil_hold_left)
+	if held > 0.0:
+		_step_recoil(held, rate * 0.38)
+		recoil_hold_left -= held
+	if delta > held:
+		_step_recoil(delta - held, rate)
+	_apply_recoil_rotation()
+
+
+func _step_recoil(delta: float, rate: float) -> void:
+	const RISE := 57.0
+	var rise_decay := exp(-delta * RISE)
+	var recovery := exp(-delta * rate)
+	# Respuesta continua del impulso pendiente, independiente de la tasa de cuadros.
+	var transfer := RISE * delta * rise_decay if is_equal_approx(rate, RISE) \
+		else (RISE / (RISE - rate)) * (recovery - rise_decay)
+	recoil = recoil * recovery + recoil_pending * transfer
+	recoil_pending *= rise_decay
+
+
+func _apply_recoil_rotation() -> void:
+	recoil = recoil.clamp(Vector2(-0.45, -0.25), Vector2(0.45, 0.25))
+	camera.rotation.x = recoil.x
+	camera.rotation.y = recoil.y
+
+
+func eject_case() -> void:
+	if not alive or grenade_busy():
+		return
+	var id: String = weapon.data.id
+	var port := Vector3(0.035, 0.035, -0.142)
+	var size := Vector3.ONE
+	match id:
+		"pistol", "condor":
+			port = Vector3(0.022, 0.047, -0.101)
+			size = Vector3(0.83, 0.78, 0.83)
+		"smg", "arista":
+			size = Vector3(0.83, 0.80, 0.83)
+		"shotgun":
+			size = Vector3(1.48, 1.58, 1.48)
+		"sniper":
+			size = Vector3(1.12, 1.37, 1.12)
+	var origin: Vector3 = viewmodel.transform * port
+	var lateral := Vector3(1.45, 0.93, -0.43)
+	view_casings.eject(origin, lateral, size, weapon.data.shell_reload)
 
 
 func kick_viewmodel(amount: float) -> void:
-	view_kick = minf(1.6, view_kick + amount)
+	view_kick = maxf(view_kick, amount)
 
 
 func flash_muzzle() -> void:
-	if viewmodel != null:
-		viewmodel.flash.visible = true
-		viewmodel.flash.rotation.z = randf_range(-0.4, 0.4)
-		viewmodel.flash.scale = Vector3.ONE * randf_range(0.85, 1.2)
-	# el destello 2D solo se usa mirando por la óptica
-	if ads > 0.6:
-		flash.visible = true
-	flash_t = 0.045
-	muzzle_light.light_energy = 6.0
+	var flash: Sprite3D = viewmodel.flash
+	flash.modulate.a = lerpf(0.85, 0.60, ads)
+	flash.rotation.z = randf_range(-0.26, 0.26)
+	flash.scale = Vector3.ONE * (randf_range(0.90, 1.10) * lerpf(1.0, 0.80, ads))
+	flash.show()
+	flash_t = 0.028
+	if muzzle_light != null:
+		muzzle_light.light_energy = 0.9
 
 
-func add_shake(amount: float) -> void:
-	shake = minf(1.5, shake + amount)
-
-
-func take_damage(amount: float, _hit_pos: Vector3 = Vector3.ZERO) -> void:
-	if not alive or invuln > 0.0:
+func take_damage(amount: float, _hit_pos := Vector3.ZERO, source := Vector3.INF) -> void:
+	if not alive or invuln > 0.0 or amount <= 0.0:
 		return
 	health -= amount
-	last_damage_at = Time.get_ticks_msec() * 0.001
-	damaged.emit(amount)
+	regen_wait = REGEN_DELAY
+	damaged.emit(amount, source)
 	Sfx.play("hurt", -8.0, randf_range(0.94, 1.06))
 	health_changed.emit(maxf(health, 0.0), MAX_HEALTH)
 	if health <= 0.0:
@@ -578,30 +774,81 @@ func take_damage(amount: float, _hit_pos: Vector3 = Vector3.ZERO) -> void:
 
 func _die() -> void:
 	alive = false
+	cancel_grenade()
 	velocity = Vector3.ZERO
 	viewmodel.visible = false
 	vm_rect.visible = false
-	flash.visible = false
+	viewmodel.flash.hide()
 	Sfx.play("hurt", -4.0, 0.72)
 	# la muerte la registra el host: aquí solo se avisa a la UI local
 	died.emit()
 
 
 func respawn() -> void:
+	cancel_grenade()
 	global_position = respawn_pos
 	velocity = Vector3.ZERO
 	health = MAX_HEALTH
 	alive = true
 	invuln = 2.5
+	regen_wait = 0.0
+	stamina = 1.0
+	stamina_wait = 0.0
+	sprint_exhausted = false
+	sprinting = false
+	sprint_pose = 0.0
 	recoil = Vector2.ZERO
+	recoil_pending = Vector2.ZERO
+	recoil_hold_left = 0.0
+	look_sway = Vector2.ZERO
+	weapon_sway = Vector2.ZERO
+	_apply_recoil_rotation()
+	view_casings.clear()
+	view_kick = 0.0
+	ads = 0.0
 	head.rotation.x = 0.0
 	rotation.y = spawn_yaw
 	viewmodel.visible = true
 	vm_rect.visible = true
 	switch_t = 0.0
+	if not Net.online:
+		_apply_class()
 	for w in weapons:
 		w.reset()
+	ammo_changed.emit(weapon.ammo, weapon.reserve)
 	health_changed.emit(health, MAX_HEALTH)
+
+
+func _apply_class(override: Variant = null) -> void:
+	var game = get_parent()
+	var definition: Dictionary = game.classes.active() if override == null else override
+	var data := Classes.Weapon.loadout()
+	var was_custom := not class_slots.is_empty()
+	class_slots.clear()
+	grenade_count = 1
+	grenade_kind = 0
+	if not definition.is_empty():
+		class_slots.assign([definition.primary, definition.secondary, WeaponScript.KNIFE_SLOT])
+		Classes.configure(data[definition.primary], definition.primary_mod)
+		Classes.configure(data[definition.secondary], definition.secondary_mod)
+		grenade_kind = definition.grenade
+	for index in weapons.size():
+		weapons[index].data = data[index]
+		var attachment := 0
+		if not definition.is_empty():
+			if index == definition.primary:
+				attachment = definition.primary_mod
+			elif index == definition.secondary:
+				attachment = definition.secondary_mod
+		viewmodels[index].set_attachment(attachment)
+	viewmodels[0].set_optic(definition.get("optic", 0) if definition.get("primary", 0) == 0 else 0)
+	if not class_slots.is_empty():
+		equip(class_slots[0])
+		previous_slot = class_slots[1]
+	elif was_custom:
+		equip(0)
+		previous_slot = 1
+	switch_t = 0.0
 
 
 ## Respawn confirmado por el host: recoloca al remoto de golpe (sin interpolar a

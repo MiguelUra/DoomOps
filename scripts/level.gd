@@ -1,8 +1,6 @@
 extends RefCounted
-## Nivel de prueba construido por código. Geometría facetada, texels grandes,
-## luces modernas con sombra, niebla volumétrica.
-## Cuando exista el pipeline de TrenchBroom, este archivo se sustituye por el
-## importador de .map (func_godot) sin tocar el resto del juego.
+## Generador original del mapa. El mapa que se usa y edita está en
+## res://scenes/level.tscn.
 
 const ProcGen := preload("res://scripts/procgen.gd")
 
@@ -23,11 +21,15 @@ static func build(root: Node3D) -> Dictionary:
 	var floor_m := ProcGen.floor_material()
 	var metal := ProcGen.metal_material()
 	var crate := ProcGen.crate_material()
+	wall.resource_name = "Muro"
+	floor_m.resource_name = "Piso"
+	metal.resource_name = "Metal"
+	crate.resource_name = "Cobertura"
 
-	_build_hall(root, wall, floor_m, metal, crate)
-	_build_corridor(root, wall, floor_m, metal)
-	_build_room_b(root, wall, floor_m, metal, crate)
-	_build_annex(root, wall, floor_m, metal, crate)
+	_build_hall(_zone(root, "Central"), wall, floor_m, metal, crate)
+	_build_corridor(_zone(root, "PasilloEste"), wall, floor_m, metal)
+	_build_room_b(_zone(root, "SalaB"), wall, floor_m, metal, crate)
+	_build_annex(_zone(root, "AlaCQB"), wall, floor_m, metal, crate)
 	_build_pools(root)
 	_build_lights(root)
 
@@ -36,12 +38,12 @@ static func build(root: Node3D) -> Dictionary:
 		"spawn_points": [
 			Vector3(-11.0, 0.2, 9.0),
 			Vector3(11.0, 0.2, 9.0),
-			Vector3(-11.0, 0.2, -4.0),
+			Vector3(-11.0, 0.2, -1.5),
 			Vector3(11.0, 0.2, -3.0),
 			Vector3(0.0, 0.2, 10.0),
-			Vector3(-6.5, 0.2, -4.0),
+			Vector3(-6.5, 0.2, -3.0),
 			Vector3(6.5, 0.2, -3.5),
-			Vector3(-5.0, 0.2, -24.0),
+			Vector3(-3.5, 0.2, -24.0),
 			Vector3(1.5, 0.2, -28.0),
 			Vector3(-2.5, 0.2, -28.5),
 		],
@@ -56,6 +58,8 @@ static func _build_hall(root: Node3D, wall: Material, floor_m: Material, metal: 
 	var hh := HALL.y
 
 	_box(root, Vector3(0, -0.25, 0), Vector3(HALL.x, 0.5, HALL.z), floor_m)
+	_box(root, Vector3(hw + 0.25, -0.25, 0), Vector3(0.5, 0.5, 4.0), floor_m)
+	_box(root, Vector3(0, -0.25, -hd - 0.25), Vector3(ANNEX_DOOR, 0.5, 0.5), floor_m)
 	_box(root, Vector3(0, hh + 0.25, 0), Vector3(HALL.x, 0.5, HALL.z), metal)
 
 	# muro oeste
@@ -275,6 +279,7 @@ static func _build_pools(root: Node3D) -> void:
 ## Quad aditivo en el suelo que finge el charco de luz de una luminaria.
 static func _light_pool(root: Node3D, center: Vector3, radius: float, color: Color, energy := 0.5) -> void:
 	var mi := MeshInstance3D.new()
+	mi.name = "Charco"
 	var pm := PlaneMesh.new()
 	pm.size = Vector2(radius * 2.0, radius * 2.0)
 	pm.orientation = PlaneMesh.FACE_Y
@@ -291,7 +296,7 @@ static func _light_pool(root: Node3D, center: Vector3, radius: float, color: Col
 	m.albedo_color = Color(color.r * energy, color.g * energy, color.b * energy, 1.0)
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
 	mi.material_override = m
-	root.add_child(mi)
+	root.add_child(mi, true)
 
 
 # ---------------------------------------------------------------- luces reales
@@ -328,31 +333,40 @@ static func _build_lights(root: Node3D) -> void:
 
 # ---------------------------------------------------------------- helpers
 
+static func _zone(root: Node3D, label: String) -> Node3D:
+	var zone := Node3D.new()
+	zone.name = label
+	root.add_child(zone)
+	return zone
+
+
 static func _box(root: Node3D, center: Vector3, size: Vector3, mat: Material, collide := true) -> void:
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var mi := MeshInstance3D.new()
+	mi.name = "Malla"
+	mi.mesh = mesh
+	mi.material_override = mat
 	if collide:
 		var body := StaticBody3D.new()
+		body.name = mat.resource_name
 		body.position = center
 		body.collision_layer = 1
 		body.collision_mask = 0
-		root.add_child(body)
+		root.add_child(body, true)
 
 		var cs := CollisionShape3D.new()
+		cs.name = "Colision"
 		var shape := BoxShape3D.new()
 		shape.size = size
 		cs.shape = shape
 		body.add_child(cs)
 
-		var mi := MeshInstance3D.new()
-		mi.mesh = ProcGen.shaded_box(size)
-		mi.material_override = mat
 		body.add_child(mi)
 	else:
-		var mi2 := MeshInstance3D.new()
-		mi2.mesh = BoxMesh.new()
-		(mi2.mesh as BoxMesh).size = size
-		mi2.material_override = mat
-		mi2.position = center
-		root.add_child(mi2)
+		mi.name = "Detalle"
+		mi.position = center
+		root.add_child(mi, true)
 
 
 static func _omni(root: Node3D, pos: Vector3, color: Color, energy: float, rng: float, shadows: bool) -> void:

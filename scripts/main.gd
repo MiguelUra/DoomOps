@@ -3,23 +3,45 @@ extends Node3D
 ## Orden de arranque pensado para poder enchufar netcode después sin tocar el
 ## controller ni el HUD.
 
-const LevelBuilder := preload("res://scripts/level.gd")
 const PlayerScript := preload("res://scripts/player.gd")
 const EnemyScript := preload("res://scripts/enemy.gd")
 const HudScript := preload("res://scripts/hud.gd")
 const WeaponScript := preload("res://scripts/weapon.gd")
+const OperationScript := preload("res://scripts/operation.gd")
+const GameOptions := preload("res://scripts/game_options.gd")
+const TeamMatch := preload("res://scripts/team_match.gd")
+const ShootingRange := preload("res://scripts/shooting_range.gd")
+const MapLighting := preload("res://scripts/map_lighting.gd")
+const BASE_MAP := "base"
+const TOWN_MAP := "pueblo"
+const RANGE_MAP := "range"
+const MAPS := {BASE_MAP: "res://scenes/level.tscn", TOWN_MAP: "res://scenes/pueblo.tscn",
+	RANGE_MAP: "res://scenes/range.tscn"}
+const TOWN_NAME := "Santa Jacinta"
 
 var player
 var hud
-var spawn_points: Array = []
+var operation: OperationScript
+var team_match: TeamMatch
+var practice: ShootingRange
+var town_route := -1
+var title_camera: Camera3D
+var options := GameOptions.new()
+var options_dirty := false
+var spawn_points: Array[Vector3] = []
+var map_id := BASE_MAP
+var level: Node3D
+var world_environment: WorldEnvironment
+var exploring := false
 
 var wave := 0
 var score := 0
 var alive_enemies := 0
-var spawn_queue: Array = []
+var spawn_queue: Array[Vector3] = []
 var spawn_timer := 0.0
 var wave_delay := 0.0
 var respawn_timer := 0.0
+var wave_spawned: Array[Vector3] = []
 
 var shot_path := ""
 var shot_frames := 0
@@ -62,13 +84,20 @@ var forced_host := 0       # 0 = normal, -1 = primer cliente (tests)
 var migrated := false
 
 
-func _ready() -> void:
-	_setup_input()
-	_setup_environment()
+var classes := preload("res://scripts/loadout_classes.gd").new()
 
-	var data: Dictionary = LevelBuilder.build(self)
-	spawn_points = data.spawn_points
-	offline_spawn = data.player_spawn
+
+func _ready() -> void:
+	var args := OS.get_cmdline_user_args()
+	var show_title := args.is_empty() and DisplayServer.get_name() != "headless"
+	var requested_map := TOWN_MAP if show_title or "--tdm" in args else BASE_MAP
+	for arg in args:
+		if arg.begins_with("--map="):
+			requested_map = arg.substr(6)
+	if Net.resume_map != "":
+		requested_map = Net.resume_map
+		Net.resume_map = ""
+	_load_map(requested_map)
 
 	_parse_net_args()
 	# tras una migración de host la escena se recarga y arranca con esto
@@ -97,11 +126,19 @@ func _ready() -> void:
 		elect_done = Net.elected
 
 	_spawn_local_player()
+	options.load_saved()
+	options.apply(player, get_viewport())
 
 	hud = HudScript.new()
 	add_child(hud)
 	hud.bind(player, self)
 	player.hud = hud
+	operation = OperationScript.new()
+	add_child(operation)
+	team_match = TeamMatch.new()
+	add_child(team_match)
+	practice = ShootingRange.new()
+	add_child(practice)
 	if Net.online:
 		hud.set_online(peers.size())
 
@@ -130,13 +167,14 @@ func _ready() -> void:
 		if arg.begins_with("--slot="):
 			player.equip(maxi(0, arg.substr(7).to_int() - 1))
 	# QA de la animación de recarga: natural o congelada en una fase
-	if "--reload" in OS.get_cmdline_user_args():
-		player.weapon.ammo = maxi(1, player.weapon.data.mag / 2)
+	var empty_reload := "--reload-empty" in OS.get_cmdline_user_args()
+	if "--reload" in OS.get_cmdline_user_args() or empty_reload:
+		player.weapon.ammo = 0 if empty_reload else maxi(1, player.weapon.data.mag / 2)
 		player.weapon.start_reload()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--reload-phase="):
 			var rp_arg := clampf(arg.substr(15).to_float(), 0.0, 1.0)
-			player.weapon.ammo = maxi(1, player.weapon.data.mag / 2)
+			player.weapon.ammo = 0 if empty_reload else maxi(1, player.weapon.data.mag / 2)
 			player.weapon.reloading = true
 			player.weapon.reload_t = (1.0 - rp_arg) * player.weapon.data.reload_time
 			player.weapon.set_process(false)
@@ -148,13 +186,53 @@ func _ready() -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	wave_delay = 1.2
+	if net_mode == "":
+		if "--tdm" in args or "--zone" in args:
+			start_team_match("--zone" in args)
+		elif "--range" in args:
+			start_practice()
+		elif "--town-mission" in args or "--town-mission-east" in args:
+			start_town_operation(1 if "--town-mission-east" in args else 0)
+		elif "--mission" in args:
+			select_offline_mode(true)
+		elif "--explore" in args:
+			exploring = true
+		elif show_title:
+			hud.show_mode_menu()
+
+
+func _load_map(id: String) -> void:
+	if not MAPS.has(id):
+		push_warning("Mapa desconocido: " + id)
+		id = BASE_MAP
+	if level != null and map_id == id:
+		return
+	if level != null:
+		remove_child(level)
+		level.queue_free()
+	map_id = id
+	level = (load(MAPS[id]) as PackedScene).instantiate()
+	level.name = "Nivel"
+	add_child(level)
+	if map_id != RANGE_MAP:
+		MapLighting.apply(level, map_id == TOWN_MAP)
+	offline_spawn = level.get_node("Apariciones/Jugador").global_position
+	spawn_points.clear()
+	for marker in level.get_node("Apariciones/Combate").get_children():
+		if marker is Marker3D:
+			spawn_points.append(marker.global_position)
+	if spawn_points.is_empty():
+		spawn_points.append(offline_spawn)
+
+	_setup_environment()
+	print("[map] ", map_id)
 
 
 ## QA del cambio de armas (--weapon-test). Corre dentro del juego para tener los
 ## autoloads y el HUD reales; imprime una línea por comprobación y sale.
 func _weapon_self_test() -> void:
 	var p = player
-	_wt(p.weapons.size() == 2, "dos ranuras (%d)" % p.weapons.size())
+	_wt(p.weapons.size() == (4 if Net.online else 10), "ranuras disponibles (%d)" % p.weapons.size())
 	_wt(p.slot == 0, "empieza en la ranura 0")
 	_wt(p.weapon.data.id == "rifle", "empieza con el rifle")
 	_wt(p.weapon.ammo == 30, "rifle con 30 balas (%d)" % p.weapon.ammo)
@@ -184,7 +262,7 @@ func _weapon_self_test() -> void:
 
 	# ranuras fuera de rango se ignoran
 	p.equip(-1)
-	p.equip(5)
+	p.equip(p.weapons.size())
 	_wt(p.slot == 0, "ignora ranuras inválidas")
 
 	# raise() cancela recarga y cooldown al desenfundar
@@ -205,19 +283,51 @@ func _weapon_self_test() -> void:
 	p.weapon.reset()
 	_wt(p.weapon.ammo == 32, "reset rellena la SMG (%d)" % p.weapon.ammo)
 
-	# animación de recarga: cargador, cerrojo y mano izquierda por fases
-	var vm = p.viewmodel
-	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.30)
-	_wt(vm.mag.position.y < -0.05 and vm.mag.visible, "el cargador baja al recargar")
-	_wt(vm.larm.position.y < -0.01, "la mano izquierda acompaña al cargador")
-	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.43)
-	_wt(not vm.mag.visible, "el cargador sale de cuadro para cambiarlo")
-	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.74)
-	_wt(vm.mag.visible and vm.mag.position.y > -0.02 and vm.bolt.position.z > 0.01,
-		"el cargador vuelve y el cerrojo retrocede")
-	vm.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
-	_wt(is_equal_approx(vm.mag.position.y, 0.0) and vm.mag.visible
-		and is_equal_approx(vm.bolt.position.z, 0.0), "la pose vuelve al estado normal")
+	# Miras y recargas de ambas armas.
+	for model in p.viewmodels:
+		var label: String = model.weapon_id
+		if label == "knife":
+			continue
+		var camera_3d := model.get_parent() as Camera3D
+		model.pose(1.0, Vector2(0.015, -0.01), 1.0, 0.0, false, 0.0)
+		var target: Vector2 = camera_3d.get_viewport().get_visible_rect().size * 0.5
+		var front := camera_3d.unproject_position(model.to_global(model.sight_point))
+		var rear := camera_3d.unproject_position(model.to_global(model.rear_sight))
+		_wt(front.distance_to(target) < 0.01 and rear.distance_to(target) < 0.01,
+			label + ": mira delantera y trasera centradas")
+		if model.shotgun:
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0, false, 0.0, 0.52)
+			_wt(model.bolt.position.z > 0.08, "la corredera cicla al disparar")
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.56)
+			_wt(model.mag.visible, "cartucho visible durante la inserción")
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
+			_wt(not model.mag.visible and model.bolt.position.is_zero_approx(), "escopeta vuelve al reposo")
+			continue
+		if model.pistol:
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0, false, 0.0, 1.0, true)
+			_wt(model.bolt.position.z > 0.03, label + ": mantiene abierta la corredera en vacío")
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.30)
+		var magazine_height: float = model.mag.position.y - model.mag_seat.y
+		_wt(model.mag.visible and (magazine_height > 0.05 if model.top_mag else magazine_height < -0.05),
+			label + ": el cargador se separa en la dirección prevista")
+		if model.left_hand != null:
+			_wt(model.left_hand.position.distance_to(model.mag.transform * model.mag_grip) < 0.001,
+				label + ": la mano acompaña al cargador")
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.43)
+		_wt(not model.mag.visible, label + ": el cargador cambia fuera de cuadro")
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.82, true)
+		_wt(model.mag.visible and model.mag.position.is_equal_approx(model.mag_seat)
+			and model.bolt.position.z > 0.01, label + ": gesto de recarga en vacío")
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.82)
+		if model.ak:
+			_wt(model.bolt.position.z > 0.01, "ak: gesto lateral en recarga parcial")
+		else:
+			_wt(model.bolt.position.is_zero_approx(), label + ": gesto omitido en recarga parcial")
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
+		_wt(model.mag.visible and model.mag.position.is_equal_approx(model.mag_seat)
+			and model.bolt.position.is_zero_approx()
+			and (model.left_hand == null or model.left_hand.position.is_equal_approx(model.hand_rest)),
+			label + ": la pose vuelve al estado normal")
 
 	# presets: SMG más rápida, menos daño y alcance, recarga antes
 	var rifle = p.weapons[0].data
@@ -232,6 +342,27 @@ func _weapon_self_test() -> void:
 	_wt(HIT_COOLDOWN <= 60.0 / smg.rpm, "el host acepta la cadencia de la SMG")
 	_wt(smg.damage * smg.headshot_mult <= WeaponScript.DAMAGE * WeaponScript.HEADSHOT_MULT,
 		"el daño máximo de la SMG pasa la validación del host")
+
+	p.equip(2)
+	_wt(p.weapon.data.id == "pistol" and p.weapon.ammo == 7 and p.weapon.data.semi_auto, "1911 equipa siete balas")
+	p.equip(3)
+	var shotgun = p.weapon
+	_wt(shotgun.data.id == "shotgun" and shotgun.ammo == 5, "escopeta equipa cinco cartuchos")
+	shotgun.ammo = 0
+	shotgun.start_reload()
+	shotgun._advance_reload(shotgun.data.reload_time + 0.02)
+	_wt(shotgun.ammo == 1 and shotgun.reloading, "la recarga añade un cartucho por ciclo")
+	p.equip(2)
+	p.equip(3)
+	_wt(not shotgun.reloading and shotgun.ammo == 1, "el cambio conserva cartuchos ya insertados")
+	p._update_stamina(p.SPRINT_SECONDS, true, true)
+	_wt(p.stamina == 0.0 and p.sprint_exhausted, "el sprint agota la stamina")
+	p._update_stamina(p.STAMINA_DELAY * 0.5, false, true)
+	_wt(p.stamina == 0.0, "la recuperación tiene una pausa")
+	p._update_stamina(p.STAMINA_RECOVERY + p.STAMINA_DELAY, false, true)
+	_wt(p.stamina == 1.0 and p.sprint_exhausted, "Shift sostenido no reinicia el sprint agotado")
+	p._update_stamina(0.01, false, false)
+	_wt(not p.sprint_exhausted, "soltar Shift vuelve a habilitar el sprint")
 
 	print("[weapon] fallos=%d" % wt_fails)
 	get_tree().quit(1 if wt_fails > 0 else 0)
@@ -280,6 +411,7 @@ func _spawn_local_player() -> void:
 	player = PlayerScript.new()
 	player.is_local = true
 	player.net_id = multiplayer.get_unique_id() if Net.online else 1
+	player.net_spawn_ready = not Net.online or Net.is_host
 	player.name = "P_%d" % player.net_id
 	player.died.connect(_on_player_died)
 	add_child(player)
@@ -287,8 +419,7 @@ func _spawn_local_player() -> void:
 		var idx := absi(player.net_id) % spawn_points.size()
 		if spawn_override >= 0:
 			idx = spawn_override % spawn_points.size()
-		player.set_spawn(spawn_points[idx])
-		player.face_center()
+		_place_online_player(player, spawn_points[idx])
 	else:
 		player.set_spawn(offline_spawn)
 		if yaw_override:
@@ -305,7 +436,41 @@ func _spawn_for(id: int) -> Vector3:
 	return spawn_points[absi(id) % spawn_points.size()]
 
 
-func _spawn_remote(id: int) -> void:
+func _place_online_player(p, point: Vector3) -> void:
+	p.set_spawn(point)
+	if map_id == TOWN_MAP:
+		p.spawn_yaw = PI if point.z < 0.0 else 0.0
+		p.rotation.y = p.spawn_yaw
+	else:
+		p.face_center()
+
+
+func _safe_town_spawn(id: int) -> Vector3:
+	var best := _spawn_for(id)
+	var best_score := -INF
+	var space := get_world_3d().direct_space_state
+	for point in spawn_points:
+		var exposure := 0
+		var nearest := 50.0
+		for other_id in peers:
+			var rival = peers[other_id]
+			if other_id == id or not rival.alive:
+				continue
+			nearest = minf(nearest, point.distance_to(rival.global_position))
+			var from: Vector3 = rival.global_position + Vector3.UP * 1.55
+			var query := PhysicsRayQueryParameters3D.create(from, point + Vector3.UP * 1.45, 1)
+			if space.intersect_ray(query).is_empty():
+				exposure += 1
+		var quality := minf(nearest, 37.0) - exposure * 50.0 + randf() * 2.0
+		if nearest < 4.0:
+			quality -= 200.0
+		if quality > best_score:
+			best_score = quality
+			best = point
+	return best
+
+
+func _spawn_remote(id: int, point: Vector3) -> void:
 	if not Net.online or id == multiplayer.get_unique_id() or peers.has(id):
 		return
 	var p = PlayerScript.new()
@@ -314,8 +479,7 @@ func _spawn_remote(id: int) -> void:
 	p.net_log = net_log
 	p.name = "P_%d" % id
 	add_child(p)
-	p.set_spawn(_spawn_for(id))
-	p.face_center()
+	_place_online_player(p, point)
 	peers[id] = p
 	if Net.is_host:
 		hp_by_id[id] = player.MAX_HEALTH
@@ -331,6 +495,7 @@ func _remove_remote(id: int) -> void:
 		n.queue_free()
 		peers.erase(id)
 	hp_by_id.erase(id)
+	dmg_at.erase(id)
 	protect_until.erase(id)
 	shot_at.erase(id)
 	if hud != null and Net.online:
@@ -342,13 +507,14 @@ func _on_peer_joined(id: int) -> void:
 	# llega por RPC del host, así que aquí solo actúa el servidor.
 	if not Net.is_host:
 		return
-	_spawn_remote(id)
-	# el host manda el alta al resto y la lista existente al recién llegado
-	rpc_spawn.rpc(id)
-	var ids: Array = []
-	for k in peers.keys():
-		ids.append(k)
-	rpc_roster.rpc_id(id, ids)
+	var point := _safe_town_spawn(id) if map_id == TOWN_MAP else _spawn_for(id)
+	_spawn_remote(id, point)
+	var roster := {}
+	for k in peers:
+		roster[k] = peers[k].global_position
+		if k != id and k != player.net_id:
+			rpc_spawn.rpc_id(k, id, point)
+	rpc_roster.rpc_id(id, map_id, roster)
 	if hud != null:
 		hud.announce("JUGADOR %d ENTRA" % id)
 
@@ -375,30 +541,27 @@ func _on_net_failed() -> void:
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_spawn(id: int) -> void:
-	_spawn_remote(id)
+func rpc_spawn(id: int, point: Vector3) -> void:
+	_spawn_remote(id, point)
 
 
 @rpc("authority", "call_remote", "reliable")
-func rpc_roster(ids: Array) -> void:
-	for id in ids:
-		_spawn_remote(id)
+func rpc_roster(host_map: String, roster: Dictionary) -> void:
+	if not player.net_spawn_ready:
+		_load_map(host_map)
+		var point: Vector3 = roster.get(player.net_id, _spawn_for(player.net_id))
+		if spawn_override >= 0:
+			point = spawn_points[spawn_override % spawn_points.size()]
+		_place_online_player(player, point)
+		player.velocity = Vector3.ZERO
+		player.net_spawn_ready = true
+	for id in roster:
+		_spawn_remote(id, roster[id])
 
 
 @rpc("authority", "call_remote", "reliable")
 func rpc_despawn(id: int) -> void:
 	_remove_remote(id)
-
-
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("pause"):
-		if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		else:
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	elif event is InputEventMouseButton and event.pressed:
-		if Input.mouse_mode != Input.MOUSE_MODE_CAPTURED and shot_path == "":
-			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _process(delta: float) -> void:
@@ -407,24 +570,23 @@ func _process(delta: float) -> void:
 		return
 
 	# oleadas (solo offline: en MP0 los enemigos son locales y desincronizarían)
-	if not Net.online:
+	if not Net.online and not migrated and not operation.active and not exploring and not team_match.active:
 		if not spawn_queue.is_empty():
 			spawn_timer -= delta
 			if spawn_timer <= 0.0:
 				spawn_timer = 0.45
-				_spawn_enemy(spawn_queue.pop_front())
+				_spawn_next_wave_enemy()
 		elif alive_enemies == 0:
 			wave_delay -= delta
 			if wave_delay <= 0.0:
 				_start_wave()
-		elif alive_enemies > 0 and spawn_queue.is_empty() and wave_delay > 0.0:
-			wave_delay = 0.0
 
 	# respawn
 	if not player.alive and respawn_timer > 0.0:
 		respawn_timer -= delta
 		if respawn_timer <= 0.0:
-			player.respawn()
+			if not Net.online or map_id != TOWN_MAP:
+				player.respawn()
 			report_respawn(player.net_id)
 
 	if Net.online and Net.is_host:
@@ -439,7 +601,7 @@ func _process(delta: float) -> void:
 			_save_shot()
 
 	# modo demo: dispara solo, para revisar feedback en capturas
-	if demo_fire and player.alive and player.weapon != null:
+	if demo_fire and player.alive and player.weapon != null and not player.weapon.reloading:
 		demo_t -= delta
 		if demo_t <= 0.0 and player.weapon.ammo > 0:
 			demo_t = 0.11
@@ -492,10 +654,12 @@ func rpc_board(data: Dictionary) -> void:
 
 func _start_wave() -> void:
 	wave += 1
+	wave_spawned.clear()
 	var count: int = mini(3 + wave, 9)
-	spawn_queue.clear()
+	var candidates := spawn_points.duplicate()
+	candidates.shuffle()
 	for i in range(count):
-		spawn_queue.append(spawn_points.pick_random())
+		spawn_queue.append(candidates[i % candidates.size()])
 	spawn_timer = 0.0
 	wave_delay = 0.0
 	if hud != null and shot_path == "":
@@ -503,9 +667,43 @@ func _start_wave() -> void:
 	print("[wave] ", wave, " enemigos=", count)
 
 
-func _spawn_enemy(pos: Vector3) -> void:
+func _spawn_next_wave_enemy() -> void:
+	var point := Vector3.INF
+	for candidate in spawn_queue + spawn_points:
+		if not _wave_spawn_is_safe(candidate):
+			continue
+		if not point.is_finite():
+			point = candidate
+		if candidate not in wave_spawned:
+			point = candidate
+			break
+	if not point.is_finite():
+		return
+	var index := spawn_queue.find(point)
+	spawn_queue.remove_at(maxi(index, 0))
+	wave_spawned.append(point)
+	_spawn_enemy(point, wave >= 2 and wave_spawned.size() % 3 == 2)
+
+
+func _wave_spawn_is_safe(point: Vector3) -> bool:
+	const MIN_DISTANCE := 7.5
+	if not player.alive or player.global_position.distance_squared_to(point) < MIN_DISTANCE * MIN_DISTANCE:
+		return false
+	for enemy in get_tree().get_nodes_in_group("offline_enemies"):
+		if enemy.alive and enemy.global_position.distance_squared_to(point) < 1.5 * 1.5:
+			return false
+	var target := point + Vector3.UP * 1.1
+	if not player.camera.is_position_in_frustum(target):
+		return true
+	var query := PhysicsRayQueryParameters3D.create(player.camera.global_position, target, 1)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+
+
+func _spawn_enemy(pos: Vector3, runner := false) -> void:
 	var e = EnemyScript.new()
 	e.position = pos
+	e.runner = runner
+	e.add_to_group("offline_enemies")
 	add_child(e)
 	e.target = player
 	e.died.connect(_on_enemy_died)
@@ -515,14 +713,134 @@ func _spawn_enemy(pos: Vector3) -> void:
 func _on_enemy_died(value: int) -> void:
 	alive_enemies = maxi(0, alive_enemies - 1)
 	score += value
-	if alive_enemies == 0:
+	if alive_enemies == 0 and spawn_queue.is_empty():
 		wave_delay = 3.2
 
 
 func _on_player_died() -> void:
+	if team_match.active:
+		return
+	if operation.active:
+		operation.on_player_died()
+		return
 	respawn_timer = 3.0
 	if hud != null:
 		hud.announce("")
+
+
+func clear_offline_encounter() -> void:
+	for grenade in get_tree().get_nodes_in_group("thrown_grenades"):
+		grenade.set_physics_process(false)
+		grenade.queue_free()
+	for enemy in get_tree().get_nodes_in_group("offline_enemies"):
+		enemy.set_physics_process(false)
+		enemy.collision_layer = 0
+		enemy.queue_free()
+	spawn_queue.clear()
+	wave_spawned.clear()
+	alive_enemies = 0
+	respawn_timer = 0.0
+
+
+func reset_offline_player(pos: Vector3, yaw: float) -> void:
+	player.set_spawn(pos)
+	player.spawn_yaw = yaw
+	player.respawn()
+	hud.clear_damage()
+
+
+func select_offline_mode(mission: bool, selected_map := BASE_MAP, exploration := false) -> void:
+	practice.stop()
+	town_route = -1
+	team_match.stop()
+	clear_offline_encounter()
+	operation.stop()
+	_load_map(selected_map)
+	exploring = exploration
+	wave = 0
+	score = 0
+	wave_delay = 1.2
+	hud.close_offline_menu()
+	hud.reset_round_ui(false)
+	player.camera.make_current()
+	reset_offline_player(offline_spawn, offline_yaw)
+	if mission:
+		operation.configure(self, level.get_node("Operacion"))
+		operation.start()
+
+
+func start_town_operation(route: int) -> void:
+	select_offline_mode(false, TOWN_MAP, false)
+	town_route = clampi(route, 0, 1)
+	var layout := level.get_node("OperacionOeste" if town_route == 0 else "OperacionEste") as Node3D
+	var entry := layout.get_node("Inicio") as Marker3D
+	reset_offline_player(entry.global_position, entry.global_rotation.y)
+	operation.configure(self, layout, "Mercado" if town_route == 0 else "Calle Alta")
+	operation.start()
+
+
+func restart_operation() -> void:
+	if town_route >= 0:
+		start_town_operation(town_route)
+	else:
+		select_offline_mode(true)
+
+
+func start_practice() -> void:
+	select_offline_mode(false, RANGE_MAP, true)
+	practice.start(self)
+
+
+func start_team_match(rotating := false, difficulty := 1) -> void:
+	practice.stop()
+	town_route = -1
+	team_match.stop()
+	clear_offline_encounter()
+	operation.stop()
+	_load_map(TOWN_MAP)
+	exploring = false
+	hud.close_offline_menu()
+	hud.reset_round_ui(true)
+	player.camera.make_current()
+	team_match.start(self, rotating, difficulty)
+
+
+func prepare_front_menu() -> void:
+	practice.stop()
+	town_route = -1
+	team_match.stop()
+	clear_offline_encounter()
+	operation.stop()
+	_load_map(TOWN_MAP)
+	if title_camera == null:
+		title_camera = Camera3D.new()
+		title_camera.fov = 62.0
+		add_child(title_camera)
+	title_camera.position = Vector3(-3.7, 2.6, 8.8)
+	title_camera.look_at(Vector3(0.6, 2.1, -6.7))
+	title_camera.make_current()
+	player.vm_rect.hide()
+
+
+func retry_checkpoint() -> void:
+	hud.close_offline_menu()
+	operation.resume_checkpoint()
+
+
+func apply_option(key: String, value: float) -> void:
+	options.set_value(key, value)
+	options.apply(player, get_viewport())
+	options_dirty = true
+
+
+func save_options() -> void:
+	if not options_dirty:
+		return
+	if options.save() == OK:
+		options_dirty = false
+	else:
+		push_warning("No se pudieron guardar los ajustes de DOOM//OPS")
+
 
 
 ## Marcador online. Lo actualizan todos los peers al recibir la muerte.
@@ -626,14 +944,18 @@ func _restart_match() -> void:
 	dmg_at.clear()
 	hp_sent.clear()
 	streaks.clear()
+	var positions := {}
 	for id in peers.keys():
 		hp_by_id[int(id)] = _max_hp()
 		protect_until[int(id)] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
-	rpc_restart.rpc()
+		if map_id == TOWN_MAP:
+			var slot := positions.size()
+			positions[id] = spawn_points[((slot % 2) * 4 + slot / 2) % spawn_points.size()]
+	rpc_restart.rpc(positions)
 
 
 @rpc("authority", "call_local", "reliable")
-func rpc_restart() -> void:
+func rpc_restart(positions: Dictionary) -> void:
 	scores.clear()
 	deaths.clear()
 	board.clear()
@@ -644,8 +966,12 @@ func rpc_restart() -> void:
 	board_t = 0.0
 	if not player.alive:
 		respawn_timer = 0.0
-	player.respawn()
-	if Net.online:
+	if not positions.is_empty():
+		for id in positions:
+			rpc_respawn(id, positions[id])
+	else:
+		player.respawn()
+	if Net.online and positions.is_empty():
 		report_respawn(player.net_id)
 	_update_score()
 	if hud != null:
@@ -852,6 +1178,7 @@ func rpc_migrate(winner: int, target_port: int) -> void:
 		winner, ip, target_port, "  [soy el nuevo host]" if i_am else ""])
 	if hud != null:
 		hud.announce("MIGRANDO DE HOST…")
+	Net.resume_map = map_id
 	# el RPC va en reliable pero ENet lo envía en el siguiente tick: si cerramos
 	# el socket de inmediato, los clientes no llegan a enterarse.
 	await get_tree().create_timer(0.3).timeout
@@ -950,7 +1277,7 @@ func _server_hit(shooter: int, victim: int, amount: float, point: Vector3) -> vo
 	var hp: float = float(hp_by_id.get(victim, vi.MAX_HEALTH)) - amount
 	hp_by_id[victim] = maxf(hp, 0.0)
 	dmg_at[victim] = now
-	rpc_hp.rpc(victim, maxf(hp, 0.0))
+	rpc_hp.rpc(victim, maxf(hp, 0.0), from)
 	hp_sent[victim] = maxf(hp, 0.0)
 	if hp <= 0.0:
 		# rpc_kill es call_local: el host también pasa por register_kill
@@ -967,10 +1294,10 @@ func _net_reject(why: String) -> void:
 ## Host -> todos. La víctima local reproduce el daño; los remotos solo actualizan
 ## el número que muestra su HUD.
 @rpc("authority", "call_local", "reliable")
-func rpc_hp(victim: int, hp: float) -> void:
+func rpc_hp(victim: int, hp: float, source: Vector3) -> void:
 	var p = peers.get(victim)
 	if p != null:
-		p.apply_net_health(hp)
+		p.apply_net_health(hp, source)
 
 
 ## Host -> todos. Fija el resultado de la baja (marcador + killfeed) y marca al
@@ -1013,8 +1340,13 @@ func rpc_report_respawn() -> void:
 
 
 func _server_respawn(id: int, pos: Vector3) -> void:
+	if map_id == TOWN_MAP:
+		if hp_by_id.get(id, 0.0) > 0.0:
+			return
+		pos = _safe_town_spawn(id)
 	hp_by_id[id] = _max_hp()
 	hp_sent[id] = _max_hp()
+	dmg_at.erase(id)
 	protect_until[id] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
 	rpc_respawn.rpc(id, pos)
 
@@ -1036,7 +1368,7 @@ func _host_regen(delta: float) -> void:
 		hp_by_id[id] = hp
 		if int(hp) != int(hp_sent.get(id, -1.0)):
 			hp_sent[id] = hp
-			rpc_hp.rpc(id, hp)
+			rpc_hp.rpc(id, hp, Vector3.INF)
 
 
 @rpc("authority", "call_local", "reliable")
@@ -1045,7 +1377,12 @@ func rpc_respawn(id: int, pos: Vector3) -> void:
 	if p == null:
 		return
 	if p.is_local:
-		p.health = p.MAX_HEALTH
+		if map_id == TOWN_MAP:
+			_place_online_player(p, pos)
+			p.respawn()
+			respawn_timer = 0.0
+		else:
+			p.health = p.MAX_HEALTH
 		return
 	p.apply_net_respawn(pos)
 
@@ -1087,7 +1424,9 @@ func _image_stats(img: Image) -> String:
 # ---------------------------------------------------------------- entorno
 
 func _setup_environment() -> void:
-	var mode := "full"
+	var renderer := RenderingServer.get_current_rendering_method()
+	var forward_plus := renderer == "forward_plus"
+	var mode := "full" if forward_plus else "fog"
 	var amb := -1.0
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--env="):
@@ -1097,16 +1436,18 @@ func _setup_environment() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.008, 0.010, 0.016)
+	var outdoors := map_id == TOWN_MAP
+	env.background_color = Color("#a2c1c7") if outdoors else Color(0.008, 0.010, 0.016)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.40, 0.46, 0.62)
 	env.ambient_light_energy = 0.55
 	if amb >= 0.0:
 		env.ambient_light_energy = amb
+	if world_environment == null:
+		world_environment = WorldEnvironment.new()
+		add_child(world_environment)
+	world_environment.environment = env
 	if mode == "bare":
-		var we0 := WorldEnvironment.new()
-		we0.environment = env
-		add_child(we0)
 		return
 
 	var tm := "filmic"
@@ -1128,21 +1469,21 @@ func _setup_environment() -> void:
 		env.glow_hdr_threshold = 1.4
 		env.glow_blend_mode = Environment.GLOW_BLEND_MODE_ADDITIVE
 
-	if mode in ["ssao", "full"]:
+	if forward_plus and mode in ["ssao", "full"]:
 		env.ssao_enabled = true
 		env.ssao_radius = 1.4
 		env.ssao_intensity = 1.8
 		env.ssao_power = 1.4
 
-	if mode in ["fog", "full", "glow"]:
+	if map_id != RANGE_MAP and mode in ["fog", "full", "glow"]:
 		env.fog_enabled = true
-		env.fog_light_color = Color(0.10, 0.13, 0.18)
+		env.fog_light_color = Color("#b0c8c6") if outdoors else Color(0.10, 0.13, 0.18)
 		env.fog_light_energy = 0.6
-		env.fog_density = 0.018
+		env.fog_density = 0.004 if outdoors else 0.018
 		env.fog_aerial_perspective = 0.4
 		env.fog_sky_affect = 0.0
 
-	if mode == "full":
+	if forward_plus and mode == "full" and not outdoors:
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.012
 		env.volumetric_fog_albedo = Color(0.55, 0.60, 0.70)
@@ -1153,42 +1494,3 @@ func _setup_environment() -> void:
 	env.adjustment_contrast = 1.18
 	env.adjustment_saturation = 1.05
 	env.adjustment_brightness = 0.98
-
-	var we := WorldEnvironment.new()
-	we.environment = env
-	add_child(we)
-
-
-# ---------------------------------------------------------------- input
-
-func _setup_input() -> void:
-	_key("move_forward", KEY_W)
-	_key("move_back", KEY_S)
-	_key("move_left", KEY_A)
-	_key("move_right", KEY_D)
-	_key("jump", KEY_SPACE)
-	_key("sprint", KEY_SHIFT)
-	_key("reload", KEY_R)
-	_key("pause", KEY_ESCAPE)
-	_key("scoreboard", KEY_TAB)
-	_key("slot_1", KEY_1)
-	_key("slot_2", KEY_2)
-	_key("last_weapon", KEY_Q)
-	_mouse("fire", MOUSE_BUTTON_LEFT)
-	_mouse("aim", MOUSE_BUTTON_RIGHT)
-
-
-func _key(action: String, keycode: Key) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	var ev := InputEventKey.new()
-	ev.physical_keycode = keycode
-	InputMap.action_add_event(action, ev)
-
-
-func _mouse(action: String, button: MouseButton) -> void:
-	if not InputMap.has_action(action):
-		InputMap.add_action(action)
-	var ev := InputEventMouseButton.new()
-	ev.button_index = button
-	InputMap.action_add_event(action, ev)

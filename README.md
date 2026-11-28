@@ -4,7 +4,7 @@ Prototipo de FPS con el *gunfeel* de CoD clásico (MW2/MW3, BO1/BO2) y una esté
 híbrida 2.5D: geometría facetada y texels grandes como Doom/Quake, pero con
 iluminación, post-proceso y sprites en alta resolución — sin pixelar la pantalla.
 
-Estado: **vertical slice jugable** (nivel de prueba de 4 zonas, rifle + SMG,
+Estado: **vertical slice jugable** (dos mapas, diez armas offline,
 soldados enemigos, loop de oleadas) + **multijugador P2P**: listen server ENet,
 sincronización a 20 Hz, combate y flujo de partida autoritativos en el host,
 lag compensation y elección de host por mejor peor RTT.
@@ -13,23 +13,29 @@ lag compensation y elección de host por mejor peor RTT.
 
 ## Requisitos
 
-- Godot **4.7+** (probado con 4.7.2).
-- Nada más. Texturas, sprites, sonidos y nivel se generan por código: no hay
-  assets externos todavía.
+- Godot **4.7+**. Verificado con **4.7.2** en macOS e Intel Iris Pro.
+- El repositorio contiene el mapa y sus materiales. El juego genera los sprites
+  y sonidos al arrancar.
 
-## Cómo ejecutar
+## Abrir y editar en Godot
+
+1. Abre `project.godot` con Godot y pulsa **F5** para abrir el menú principal.
+2. Abre `res://scenes/level.tscn` desde el panel **Sistema de archivos**.
+   Las zonas `Central`, `PasilloEste`, `SalaB` y `AlaCQB` agrupan la geometría.
+3. Para mover coberturas o muros, mueve el nodo padre de la pieza. Para
+   cambiar su tamaño, ajusta tanto **Size** de la malla como **Size** de
+   la colisión. En `Apariciones` puedes mover el inicio del jugador y los
+   puntos de combate.
+4. Si cambias el suelo, las paredes o las coberturas, selecciona
+   `Nivel` y pulsa **Bake NavigationMesh** en la barra de la vista 3D.
+   Guarda la escena para que los enemigos usen las rutas actualizadas.
+
+Los controles se editan en **Proyecto → Ajustes del proyecto → Mapa de
+entrada**. Este comando abre la escena editable desde la raíz del proyecto.
 
 ```bash
-# Renderer principal (Forward+). Requiere GPU con Vulkan/Metal moderno.
-~/Applications/Godot.app/Contents/MacOS/Godot --path .
-
-# Fallback para GPUs antiguas o drivers rotos (ver más abajo).
-~/Applications/Godot.app/Contents/MacOS/Godot --path . \
-  --rendering-method gl_compatibility --rendering-driver opengl3
+~/Applications/Godot.app/Contents/MacOS/Godot --editor --path . res://scenes/level.tscn
 ```
-
-También se puede abrir `project.godot` desde el gestor de proyectos de Godot y
-pulsar **F5**.
 
 ## Controles
 
@@ -41,22 +47,102 @@ pulsar **F5**.
 | Disparar | Clic izquierdo |
 | Apuntar (ADS) | Clic derecho |
 | Recargar | `R` |
-| Cambiar de arma | `1` / `2`, o `Q` para la anterior |
-| Liberar el ratón | `Esc` (clic para recapturarlo) |
+| Interactuar con un objetivo de misión | `E` |
+| Cambiar de arma | `1` M4A1 · `2` MP5 · `3` 1911 · `4` escopeta · `5` AK-47 offline · `6` francotirador offline · `7` cuchillo offline · `8` Arista 90 offline · `9` Cóndor 50 offline · `0` Sierra G3 offline · `Q` anterior |
+| Equipar armas de una clase | `1` principal · `2` secundaria · `3` cuchillo · `Q` anterior |
+| Preparar y lanzar granada offline | Mantén `G` para quitar el pasador y suelta para lanzar |
+| Elegir clase al morir offline | `C` |
+| Pausar y continuar en solitario | `Esc` |
+| Abrir ajustes en multijugador | `Esc` (la partida sigue) |
+| Ver el marcador en duelo o multijugador | Mantener `Tab` |
 
-Hay dos armas y cada una guarda su munición al cambiar de ranura. El rifle
-(`AR-15`) pega más y llega lejos; la `MP5` dispara a 900 RPM, pega menos y está
+En **Clases**, desde el menú principal, puedes nombrar y guardar tres configuraciones. Cada una tiene un arma principal, una secundaria, un accesorio por arma y una granada por vida. El M4A1 admite punto rojo, anillo réflex o miras de hierro, además de su accesorio. En duelo y supervivencia, `C` abre el selector al morir y la elección se aplica al reaparecer. En misión, **Cambiar clase** está en la pantalla de derrota y se aplica al reintentar.
+
+Cada arma guarda su munición al cambiar de ranura. El rifle
+(`M4A1`) pega más y llega lejos. La `MP5` dispara a 900 RPM, pega menos y está
 pensada para distancias cortas. Ambas son hitscan, con dispersión que se abre al
-moverse o saltar y se cierra al apuntar. El retroceso es un patrón ascendente con
-deriva lateral aleatoria; el HUD marca impactos y cabeza. Al desenfundar hay un
-bloqueo de 0.32 s en el que no se dispara. La recarga se anima en el viewmodel: el
-arma se levanta e inclina, el cargador sale y entra acompañado por la mano
-izquierda y el cerrojo se monta al final, con clics sincronizados; mientras dura
-no se puede apuntar.
+moverse o saltar y se cierra al apuntar. Cada arma de fuego tiene un patrón propio de retroceso vertical y lateral.
+El impulso es más fuerte desde la cadera y la secuencia vuelve a empezar tras
+una pausa, una recarga o un cambio de arma. El HUD marca impactos y cabeza. Al desenfundar hay un
+bloqueo de 0.32 s en el que no se dispara. La M4A1 usa una mira de punto rojo y
+la MP5 usa miras de hierro con alza circular. Ambas miras forman parte del
+modelo 3D y se alinean con el centro de la cámara al apuntar.
+
+Cada arma tiene su propia pose de recarga. La mano de apoyo acompaña el
+cargador y vuelve al guardamanos. La recarga en vacío añade un gesto propio
+de cada arma. Mientras dura la recarga, el arma baja de la línea de mira.
+
+La **1911** es semiautomática y usa cargadores de 7 balas. Su corredera
+se mueve al disparar y queda abierta cuando el arma está vacía. La
+**escopeta** lleva 5 cartuchos, cicla la corredera tras cada tiro y se
+recarga cartucho por cartucho. Puedes interrumpir la recarga con un
+disparo si ya hay munición o cambiar de arma y conservar lo recargado.
+
+El sprint continuo consume la **stamina** en unos 5 segundos. Empieza a
+recuperarse 0,9 segundos después de dejar de correr y tarda 3,5 segundos
+en llenarse desde cero. Si la agotas, suelta **Shift** y recupera al menos
+un cuarto de la barra para volver a correr.
+
+La vida empieza a regenerarse tras **3 segundos sin recibir daño**. Cada
+impacto reinicia la espera. El arco rojo alrededor de la mira indica de
+dónde vino el daño. En pausa se pueden ajustar sensibilidad, volumen,
+campo de visión y escala 3D. Los cambios se guardan al cerrar el menú.
+
+## Modos en solitario
+
+- **Duelo por equipos · Santa Jacinta.** Juegas en Alfa con cinco bots
+  aliados contra seis bots de Bravo. Gana el primero en alcanzar 50 bajas o
+  el equipo que vaya por delante al terminar los 8 minutos. Las bajas de
+  ambos equipos cuentan, hay reaparición protegida y el fuego amigo está
+  desactivado. El selector del menú ajusta la cadencia, la reacción y la
+  precisión de los bots en ambos modos por equipos. Los bots pueden flanquear
+  y buscar cobertura para recuperarse. El resultado incluye la mediana de
+  tiempo hasta el primer daño en las vidas en las que hubo algún impacto.
+- **Zona rotatoria · Santa Jacinta.** Dos equipos de seis disputan Mercado,
+  Plaza y Calle Alta. La zona cambia cada 42 segundos. Con un solo equipo
+  dentro, el equipo anota un punto por segundo. Gana el primero en llegar
+  a 90 puntos o el que vaya por delante al terminar los 8 minutos.
+- **Campo de tiro.** Compara el arsenal o tus clases contra blancos de 10,
+  20 y 35 m. `C` cambia la clase, `E` cambia el accesorio del arma activa
+  y `X` limpia las marcas y los resultados. Los cambios de prueba son
+  temporales.
+- **Misión · Última baliza.** Elige Mercado o Calle Alta en el menú,
+  restablece el repetidor de esa entrada, recupera la baliza de la Plaza
+  y extráete por el norte. La baliza establece un punto de control.
+- **Misión · Corte de señal.** Despeja cada encuentro, activa el terminal de
+  Sala B, recupera el módulo del Ala CQB y vuelve a Central para extraerte.
+  Recuperar el módulo guarda un punto de control para reintentar la
+  extracción. El resultado muestra el tiempo y los puntos.
+- **Supervivencia · Oleadas.** Las apariciones se eligen lejos del jugador,
+  fuera de su campo de visión o detrás de cobertura.
+
+El soldado mantiene distancia y usa su rifle. El corredor tiene el visor
+violeta, se acerca rápido y anuncia su ataque cuerpo a cuerpo con un sonido.
+Los objetivos, el punto de control y las posiciones de cada encuentro
+pueden editarse en `Nivel/Operacion` en la escena del mapa.
 
 ---
 
 ## Mapa
+
+### Santa Jacinta
+
+Pueblo colombiano ficticio de 68 × 76 metros, pensado para el todos contra
+todos. En el menú inicial, **Santa Jacinta · Explorar** permite recorrerlo
+sin enemigos. Abre `res://scenes/pueblo.tscn` para editarlo en Godot.
+
+- **Mercado, al oeste.** Puestos y toldos alternan los pasos y favorecen
+  enfrentamientos a corta distancia.
+- **Plaza, en el centro.** La fuente y los muros bajos dividen la calle y
+  permiten rodear a quien controle el centro.
+- **Calle Alta, al este.** Muros y fachadas alternan pasos abiertos y cerrados.
+  Los cruces al norte, en la plaza y al sur permiten cambiar de carril.
+
+Los patios de aparición tienen muros desfasados. En multijugador el
+anfitrión selecciona las reapariciones dando prioridad a posiciones
+cubiertas y alejadas de los rivales.
+
+### Instalación
 
 Cuatro zonas pensadas como banco de pruebas de ritmos distintos:
 
@@ -66,26 +152,37 @@ Cuatro zonas pensadas como banco de pruebas de ritmos distintos:
 4. **Ala CQB** (16×14 m, al norte del hall): pasillo de entrada, coberturas
    juntas, pilares y una pasarela con escalera. Es la zona donde la SMG manda.
 
-La cuarta zona se entra por una puerta de 3×3.5 m abierta en el muro norte del
-hall. Todo el nivel se sigue generando por código; cuando entre el pipeline de
-TrenchBroom esta geometría se sustituirá sin tocar el resto del juego.
+El ala CQB se conecta con la sala central por la puerta norte. La Sala B queda
+al este. Los letreros señalan ambos accesos y la malla de navegación conecta
+las salas para que los enemigos puedan seguir al jugador entre ellas.
+Los enemigos levantan el arma al verte y vuelven a bajarla cuando pierden
+la línea de visión.
 
 ---
 
 ```
 scenes/main.tscn        escena raíz
+scenes/level.tscn       mapa editable, colisiones, apariciones y malla de navegación
+scenes/pueblo.tscn      Santa Jacinta, mapa multijugador de tres carriles
+scenes/pueblo_textures/ texturas de cal, adoquín y teja
+scenes/level_textures/  texturas que usa el mapa
 scripts/main.gd         bootstrap, entorno, oleadas, red y captura de pantalla
-scripts/level.gd         nivel de prueba de 4 zonas (generado por código)
+scripts/main_menu.gd    menú principal y tema compartido de la interfaz
+scripts/team_match.gd   reglas, reapariciones y puntuación del duelo local
+scripts/team_bot.gd     selección de objetivos y combate de los bots por equipo
+scripts/operation.gd    objetivos, encuentros y punto de control de la misión
+scripts/game_options.gd ajustes locales de control, audio y vídeo
+scripts/level.gd        generador original del nivel
 scripts/player.gd        controller a tick fijo, ADS, recoil, viewmodel, modo remoto
 scripts/viewmodel.gd     arma 3D facetada en primera persona (cajas + color por cara), recarga animada por piezas
 scripts/weapon.gd        armas hitscan data-driven, dispersión, recarga, trazadoras
-scripts/enemy.gd         IA billboard: persecución, strafe, línea de visión, disparo
+scripts/enemy.gd        IA billboard con navegación, movimiento lateral y disparo
 scripts/hud.gd           vida, munición, crosshair dinámico, hitmarker, avisos
 scripts/net.gd           listen server ENet, sondeo P2P y elección de host
 scripts/procgen.gd       texturas, sprites y materiales procedurales
 scripts/audio.gd         síntesis de todos los efectos de sonido (autoload `Sfx`)
 shaders/flat_level.gdshader   sombreado plano por cara del nivel
-tools/audio_test.gd      comprobación de que los 14 sonidos sintetizan bien
+tools/audio_test.gd      comprobación de los efectos sintetizados
 tools/sprite_test.gd     vuelca los sprites procedurales a PNG para revisarlos
 tools/election_test.gd   casos de la elección de host (peor caso, empates, margen)
 shots/ref/               capturas de referencia del look actual
@@ -103,6 +200,10 @@ cada efecto:
 ---
 
 ## Multijugador
+
+Para jugar en Santa Jacinta, inicia el anfitrión con `--host --map=pueblo`
+después de `--`. Los clientes solo necesitan `--join=IP`. El anfitrión
+les comunica el mapa al conectarse.
 
 Listen server con ENet: uno hospeda y juega; el resto se conecta. Cada peer
 simula su propio jugador y replica su transformada a 20 Hz. El host es la
@@ -204,20 +305,29 @@ Se pasan después de `--`:
 | `--amb=0.5` | Fuerza la energía de la luz ambiental (calibración). |
 | `--tm=filmic\|aces\|agx\|linear` | Cambia el tonemap. |
 | `--demo-fire` | El jugador dispara solo: sirve para revisar feedback en capturas. |
-| `--ads` | Fuerza la mira (ADS) para revisar la vista por la óptica. |
+| `--ads` | Fuerza la mira (ADS) para revisar el alineado de cada arma. |
 | `--move` | El jugador camina en círculos solo: sirve para probar el netcode. |
 | `--net-log` | Imprime cada segundo la posición interpolada de los remotos. |
 | `--hit-test` | Dispara al primer rival al ritmo y daño del arma activa (prueba del daño autoritativo). |
 | `--host` | Arranca un listen server. |
+| `--map=pueblo` | Selecciona Santa Jacinta para explorar, jugar oleadas u hospedar una partida. |
+| `--explore` | Recorre el mapa seleccionado sin enemigos. |
 | `--join=IP` | Se conecta a un host. |
 | `--port=N` | Puerto base (por defecto 7777). |
-| `--spawn=N` | Fuerza el punto de spawn (0–9) para pruebas. |
-| `--slot=N` | Empieza con el arma de la ranura N (1 = rifle, 2 = SMG). |
+| `--spawn=N` | Fuerza el punto de aparición (0–11) para pruebas multijugador. |
+| `--mission` | Inicia Corte de señal directamente. |
+| `--waves` | Inicia Supervivencia directamente. |
+| `--tdm` | Inicia directamente el duelo local 6v6 en Santa Jacinta. |
+| `--zone` | Inicia Zona rotatoria en Santa Jacinta. |
+| `--range` | Abre el Campo de tiro. |
+| `--town-mission` / `--town-mission-east` | Inicia Última baliza por Mercado o Calle Alta. |
+| `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta). |
 | `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
 | `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
-| `--weapon-test` | Prueba automática de armas (ranuras, munición, recarga y animación; 29 comprobaciones) y sale. |
+| `--weapon-test` | Prueba automática de ranuras, munición, poses de recarga y alineación de ambas miras. |
 | `--reload` | Recarga el arma activa al arrancar (QA de la animación natural). |
 | `--reload-phase=0..1` | Congela la recarga en esa fase para revisar la pose en capturas. |
+| `--reload-empty` | Prueba la recarga con el cargador vacío. Se puede combinar con `--reload-phase`. |
 | `--uav` | Activa el UAV del jugador local al arrancar (QA del radar). |
 | `--elect` | Activa el lobby con elección de host por mejor peor RTT. |
 | `--elect-port=N` | Puerto del host elegido (por defecto 7790). |
@@ -229,43 +339,41 @@ Ejemplo de iteración visual:
 
 ```bash
 ~/Applications/Godot.app/Contents/MacOS/Godot --path . \
-  --rendering-method gl_compatibility --rendering-driver opengl3 \
-  -- --env=glow --shot="$PWD/shots/test.png"
+  -- --shot="$PWD/shots/test.png"
 ```
 
 ---
 
-## Nota sobre el renderer (importante)
+## Renderizado
 
-En este Mac (Intel Iris Pro, macOS, MoltenVK) **Forward+ no arranca**: falla al
-compilar shaders (`invalid value 'metal3.2'`) y con `Placement heap type is not
-supported`. Por eso el desarrollo visual se hace en `gl_compatibility`.
+El proyecto abre con **Compatibility (OpenGL)** y una ventana de **1152 × 648**
+para la Intel Iris Pro. El mundo 3D se dibuja al **75 %** de la resolución de la
+ventana, con el HUD a resolución completa. Las texturas usan mipmaps para
+reducir el parpadeo lejano y los charcos de luz del suelo se dibujan con planos
+aditivos. En Compatibility, el perfil por defecto usa niebla sin glow.
 
-Ese driver además tiene dos bugs que condicionan el look:
+Santa Jacinta y la instalación usan máscaras de sombra precalculadas en el
+suelo. Las sombras de contacto de los personajes se mueven con ellos. Este
+perfil mantiene el sombreado plano del mapa en OpenGL y no necesita mapas
+de sombra en tiempo real. En Santa Jacinta, el tono de las fachadas sigue la
+dirección del sol.
 
-1. Las luces dinámicas sobre superficies grandes devuelven negro cuando
-   `light_energy` sube de ~1 (con el pico de brillo en ~0.5), y los colores por
-   vértice se ignoran.
-2. Las mallas grandes con material iluminado pueden quedar en negro.
+Tras mover edificios o coberturas, puedes regenerar ambas máscaras desde
+la raíz del proyecto.
 
-Solución adoptada: **el nivel no usa luces en runtime**. `shaders/flat_level.gdshader`
-calcula el tono por cara (arriba claro, base oscura, laterales medios) y un
-degradado de altura que imita oclusión ambiental. Los "charcos de luz" del suelo
-son quads aditivos. El resultado es determinista en cualquier GPU y encaja con la
-estética Doom/Quake.
+```bash
+~/Applications/Godot.app/Contents/MacOS/Godot --headless --path . \
+  --script res://tools/bake_shadows.gd
+```
 
-Para volver a iluminación dinámica en una máquina con Forward+ sano:
-poner `ProcGen.FLAT_SHADING = false` — el nivel pasa a `StandardMaterial3D` y se
-construyen las `OmniLight3D`.
+Usa `--no-shadows` después de `--` para comparar el rendimiento.
+
+Forward+ dio errores de compilación de shaders en esta Mac. En otro equipo se
+puede probar con `--rendering-method forward_plus`; allí el entorno también
+activa la oclusión ambiental y la niebla volumétrica.
 
 ---
 
-## Roadmap
+## Plan de desarrollo
 
-1. **Hecho:** vertical slice offline jugable (nivel, rifle, enemigo, oleadas,
-   audio, HUD) y MP0 (listen server + sync de movimiento).
-2. **Ahora:** MP1 — predicción local e interpolación con buffer; luego validación
-   de disparos en el host y lobby Steam con elección de host por mejor peor-RTT.
-3. **Al final:** campaña clásica.
-
-El detalle de fases, riesgos y límites del P2P está en [`PLAN.md`](PLAN.md).
+El [plan vigente](PLAN.md) reúne lo que ya funciona, la evidencia de pruebas y las decisiones que quedan por aprobar. El orden propuesto comienza por medir la estabilidad en la Mac y revisar partidas completas de Santa Jacinta antes de ampliar el multijugador.

@@ -11,7 +11,7 @@ func _initialize() -> void:
 
 	var names := ["shot", "shot_far", "hit", "headshot", "empty", "reload_out",
 		"mag_out", "mag_in", "bolt", "hurt", "enemy_shot", "enemy_die",
-		"step", "pickup"]
+		"runner", "step", "pickup", "pistol_shot", "shotgun_shot"]
 	var bad := 0
 	for n in names:
 		var s = node.streams.get(n)
