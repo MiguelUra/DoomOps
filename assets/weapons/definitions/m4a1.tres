@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "M4A1"
+script = ExtResource("1")
+id = "rifle"
+display = "M4A1"
+role = "Ráfagas a media distancia"
+damage = 26.0
+headshot_mult = 2.0
+falloff_range = Vector2(23, 54)
+far_damage = 19.0
+range = 250.0
+rpm = 620.0
+mag = 30
+reload_time = 1.9
+empty_reload_extra = 0.2
+spread_hip = 0.023
+spread_ads = 0.0022
+ads_fov = 55.0
+ads_rate = 5.2
+recoil_pitch = 0.034
+recoil_yaw = 0.006
+recoil_recovery = 10.0
+hip_recoil = 1.38
+recoil_pattern = PackedVector2Array(1, -0.2, 1.04, 0.29, 1.08, 0.48, 1.12, 0.36, 1.08, -0.25, 1.04, -0.37)
+view_kick = 0.49

@@ -3,9 +3,11 @@ extends SceneTree
 ## Ejecutar con --headless --path . --script res://tools/bake_shadows.gd.
 
 const RESOLUTION := 768
+const MapLighting := preload("res://scripts/map_lighting.gd")
 const MAPS := {
-	"pueblo": ["res://scenes/pueblo.tscn", Rect2(-34, -38, 68, 76), Vector2(0.74, 0.48), true],
-	"base": ["res://scenes/level.tscn", Rect2(-16, -35, 67, 48), Vector2(0.34, 0.22), false],
+	"pueblo": ["res://scenes/pueblo.tscn", Vector2(0.74, 0.48), true],
+	"base": ["res://scenes/level.tscn", Vector2(0.34, 0.22), false],
+	"colonial": ["res://scenes/colonial.tscn", Vector2(0.74, 0.48), true],
 }
 
 
@@ -14,10 +16,19 @@ func _initialize() -> void:
 
 
 func _bake() -> void:
+	var requested := OS.get_cmdline_user_args()
+	for id in requested:
+		if not MAPS.has(id):
+			push_error("Mapa sin máscara de sombra: " + id)
+			quit(1)
+			return
 	var failures := 0
 	for id in MAPS:
+		if not requested.is_empty() and id not in requested:
+			continue
 		var settings: Array = MAPS[id]
-		var bounds: Rect2 = settings[1]
+		var area: Vector4 = MapLighting.GROUND_SHADOW_AREAS[id]
+		var bounds := Rect2(area.x, area.y, area.z, area.w)
 		var level: Node3D = load(settings[0]).instantiate()
 		root.add_child(level)
 		var mask := Image.create_empty(RESOLUTION, RESOLUTION, false, Image.FORMAT_L8)
@@ -27,14 +38,14 @@ func _bake() -> void:
 				continue
 			var size: Vector3 = collider.shape.size
 			var top := collider.global_position.y + size.y * 0.5
-			if top < 0.4 or (not settings[3] and top > 3.0):
+			if top < 0.4 or (not settings[2] and top > 3.0):
 				continue
 			var vertices := PackedVector2Array()
 			for x in [-0.5, 0.5]:
 				for y in [-0.5, 0.5]:
 					for z in [-0.5, 0.5]:
 						var world := collider.to_global(Vector3(x, y, z) * size)
-						var projection: Vector2 = Vector2(world.x, world.z) + settings[2] * maxf(0.0, world.y)
+						var projection: Vector2 = Vector2(world.x, world.z) + settings[1] * maxf(0.0, world.y)
 						vertices.append((projection - bounds.position) * RESOLUTION / bounds.size)
 			_fill(mask, Geometry2D.convex_hull(vertices))
 		var path := "res://scenes/%s_ground_shadows.res" % id

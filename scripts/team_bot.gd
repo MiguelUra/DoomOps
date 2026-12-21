@@ -17,6 +17,7 @@ var tactic_keep := 0.0
 var rally: Vector3
 var rally_time := 6.0
 var target_timer := 0.0
+var heard_player_shot_at := -INF
 var heal_delay := 0.0
 var separation_wait := 0.0
 var separation := Vector3.ZERO
@@ -81,6 +82,9 @@ func _select_target() -> void:
 				priority -= 19.0
 		if enemy == target:
 			priority -= 2.0
+		if enemy == team_match.members[0].unit and heard_player_shot_at >= member.spawned_at \
+				and team_match.elapsed - heard_player_shot_at < 1.4:
+			priority -= 6.0
 		if priority < best:
 			best = priority
 			choice = enemy
@@ -219,3 +223,4 @@ func _shoot() -> void:
 		var finish := origin.move_toward(endpoint, 8.0)
 		_tracer(finish.move_toward(origin, 0.7), finish)
 	Sfx.play_at("enemy_shot", origin, -9.0, randf_range(0.93, 1.14))
+	fired.emit(global_position)

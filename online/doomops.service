@@ -1,0 +1,16 @@
+[Unit]
+Description=DoomOps lobby and dedicated matches
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=yes
+StateDirectory=doomops
+WorkingDirectory=/opt/doomops
+Environment=XDG_DATA_HOME=/var/lib/doomops
+ExecStart=/usr/bin/python3 /opt/doomops/lobby.py /opt/doomops/config.json
+Restart=on-failure
+RestartSec=3s
+
+[Install]
+WantedBy=multi-user.target

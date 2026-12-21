@@ -1,14 +1,13 @@
 extends Control
 
 const TeamMatch := preload("res://scripts/team_match.gd")
-const UI := preload("res://scripts/main_menu.gd")
-const COLORS := [Color("#7fe1de"), Color("#ff987c")]
-const SURFACE := Color("#101921ed")
-const STROKE := Color("#3e5664")
+const UI := preload("res://scripts/ui_style.gd")
+const COLORS := [UI.ACCENT, UI.DANGER]
 
 var clock: Label
 var goal: Label
 var objective: Label
+var objective_panel: Panel
 var digits: Array[Label] = []
 var meters: Array[ProgressBar] = []
 var board: PanelContainer
@@ -20,9 +19,9 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var ticker := PanelContainer.new()
 	ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ticker.add_theme_stylebox_override("panel", UI.surface(SURFACE, STROKE))
+	ticker.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 4, 14))
 	add_child(ticker)
-	_place(ticker, Vector2(0.5, 0), Vector2(-224, 18), Vector2(448, 76))
+	_place(ticker, Vector2(0.5, 0), Vector2(-242, 24), Vector2(484, 86))
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", 19)
 	ticker.add_child(line)
@@ -32,20 +31,27 @@ func _ready() -> void:
 	timing.alignment = BoxContainer.ALIGNMENT_CENTER
 	line.add_child(timing)
 	clock = _label(timing, "08:00", 26, UI.TEXT)
+	UI.set_display_font(clock)
 	goal = _label(timing, "A %d" % TeamMatch.SCORE_LIMIT, 13, UI.MUTED)
 	_score(line, TeamMatch.TEAM_NAMES[1], COLORS[1])
+	objective_panel = Panel.new()
+	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	objective_panel.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 4, 0))
+	add_child(objective_panel)
+	_place(objective_panel, Vector2(0.5, 0), Vector2(-196, 119), Vector2(392, 34))
 	objective = Label.new()
 	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	objective.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	objective.add_theme_font_size_override("font_size", 18)
-	objective.add_theme_color_override("font_color", Color("#ffd083"))
+	objective.add_theme_color_override("font_color", UI.GOLD)
 	objective.add_theme_color_override("font_shadow_color", Color.BLACK)
 	objective.add_theme_constant_override("shadow_offset_y", 2)
 	add_child(objective)
-	_place(objective, Vector2(0.5, 0), Vector2(-250, 95), Vector2(500, 32))
+	_place(objective, Vector2(0.5, 0), Vector2(-196, 119), Vector2(392, 34))
 
 	board = PanelContainer.new()
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	board.add_theme_stylebox_override("panel", UI.surface(Color("#0d151df7"), STROKE, 9))
+	board.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 5, 20))
 	add_child(board)
 	_place(board, Vector2(0.5, 0.5), Vector2(-371, -186), Vector2(742, 372))
 	var content := VBoxContainer.new()
@@ -65,7 +71,7 @@ func _ready() -> void:
 			background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			background.custom_minimum_size.y = 36
 			background.add_theme_stylebox_override("panel",
-				UI.surface(Color("#2536406a") if i % 2 == 1 else Color.TRANSPARENT, Color.TRANSPARENT, 0))
+				UI.surface(Color("#36463c7a") if i % 2 == 1 else Color.TRANSPARENT, Color.TRANSPARENT, 0, 8))
 			column.add_child(background)
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 5)
@@ -91,13 +97,15 @@ func _score(row: HBoxContainer, team: String, tint: Color) -> void:
 	column.add_theme_constant_override("separation", 1)
 	row.add_child(column)
 	_label(column, team, 14, tint)
-	digits.append(_label(column, "0", 32, UI.TEXT))
+	var score := _label(column, "0", 34, UI.TEXT)
+	UI.set_display_font(score)
+	digits.append(score)
 	var meter := ProgressBar.new()
 	meter.max_value = TeamMatch.SCORE_LIMIT
 	meter.custom_minimum_size.y = 4
 	meter.show_percentage = false
-	meter.add_theme_stylebox_override("background", UI.surface(Color("#283a45"), Color.TRANSPARENT, 0))
-	meter.add_theme_stylebox_override("fill", UI.surface(tint, Color.TRANSPARENT, 0))
+	meter.add_theme_stylebox_override("background", UI.surface(UI.TRACK, Color.TRANSPARENT, 0, 0))
+	meter.add_theme_stylebox_override("fill", UI.surface(tint, Color.TRANSPARENT, 0, 0))
 	meter.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(meter)
 	meters.append(meter)
@@ -132,6 +140,7 @@ func update_match(match_state, show_roster: bool, delta: float) -> void:
 	var limit: int = match_state.score_limit()
 	goal.text = "A %d" % limit
 	objective.visible = match_state.zone != null and not show_roster
+	objective_panel.visible = objective.visible
 	if objective.visible:
 		objective.text = match_state.zone.status(match_state.game.player.camera)
 	for i in 2:

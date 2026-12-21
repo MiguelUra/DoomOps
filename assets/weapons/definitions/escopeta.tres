@@ -1,0 +1,42 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Escopeta"
+script = ExtResource("1")
+id = "shotgun"
+display = "Escopeta"
+role = "Impacto cercano"
+damage = 6.5
+headshot_mult = 1.0
+upper_torso_mult = 1.0
+falloff_range = Vector2(0, 0)
+far_damage = 0.0
+range = 45.0
+pellets = 8
+close_pellet_bonus = 10.5
+rpm = 86.0
+mag = 5
+reload_time = 0.58
+empty_reload_extra = 0.2
+semi_auto = true
+shell_reload = true
+pump_action = true
+bolt_action = false
+melee = false
+sprint_recovery = 0.16
+spread_hip = 0.072
+spread_ads = 0.042
+ads_fov = 62.0
+ads_rate = 5.1
+ads_move_scale = 0.94
+draw_time = 0.35
+recoil_pitch = 0.045
+recoil_yaw = 0.005
+recoil_recovery = 7.7
+hip_recoil = 1.21
+recoil_pattern = PackedVector2Array(1.16, 0.36, 1.08, -0.42, 1.11, 0.26)
+view_kick = 1.12
+sound_pitch = 0.85
+shot_sound = "shotgun_shot"

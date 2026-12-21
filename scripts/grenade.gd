@@ -1,5 +1,9 @@
 extends CharacterBody3D
 
+const FRAG_LETHAL_RADIUS := 4.0
+const FRAG_RADIUS := 6.0
+const GRAVITY := 16.0
+
 var shooter: Node3D
 var match_state
 var kind := 0
@@ -23,7 +27,10 @@ func _ready() -> void:
 
 func set_visual(source: MeshInstance3D, aim_basis: Basis) -> void:
 	model.mesh = source.mesh
-	model.material_override = source.material_override
+	# Al salir de la mano, la sombra debe seguir al objeto y no a la cámara.
+	var finish := source.material_override.duplicate() as ShaderMaterial
+	finish.set_shader_parameter("world_prop", true)
+	model.material_override = finish
 	model.basis = aim_basis * source.basis
 	# La malla empieza cerca de la mano y converge al centro de la colisión.
 	model.position = aim_basis * Vector3(source.position.x, source.position.y, -0.27)
@@ -35,7 +42,7 @@ func _physics_process(delta: float) -> void:
 	if fuse <= 0.0:
 		_detonate()
 		return
-	velocity.y -= 16.0 * delta
+	velocity.y -= GRAVITY * delta
 	model.position = model.position.move_toward(Vector3.ZERO, delta * 2.5)
 	model.rotate_object_local(Vector3.RIGHT, spin.x * delta)
 	model.rotate_object_local(Vector3.UP, spin.y * delta)
@@ -48,7 +55,7 @@ func _physics_process(delta: float) -> void:
 
 func _detonate() -> void:
 	set_physics_process(false)
-	var radius := 6.0 if kind == 0 else 7.5
+	var radius := FRAG_RADIUS if kind == 0 else 7.5
 	Sfx.play_at("frag" if kind == 0 else "stun", global_position, -1.0)
 	if is_instance_valid(shooter):
 		if match_state.active:
@@ -92,7 +99,10 @@ func _affect(target, radius: float) -> void:
 		return
 	if kind == 1:
 		target.stun_time = maxf(target.stun_time, lerpf(0.7, 2.5, 1.0 - distance / radius))
-	elif match_state.active:
-		match_state.damage_actor(target, shooter, lerpf(12.0, 100.0, 1.0 - distance / radius), point)
+		return
+	var falloff := clampf(inverse_lerp(FRAG_LETHAL_RADIUS, FRAG_RADIUS, distance), 0.0, 1.0)
+	var damage := lerpf(100.0, 12.0, falloff)
+	if match_state.active:
+		match_state.damage_actor(target, shooter, damage, point)
 	else:
-		target.take_damage(lerpf(12.0, 100.0, 1.0 - distance / radius), point)
+		target.take_damage(damage, point)

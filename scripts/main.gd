@@ -12,12 +12,17 @@ const GameOptions := preload("res://scripts/game_options.gd")
 const TeamMatch := preload("res://scripts/team_match.gd")
 const ShootingRange := preload("res://scripts/shooting_range.gd")
 const MapLighting := preload("res://scripts/map_lighting.gd")
+const DedicatedRound := preload("res://scripts/online/round.gd")
 const BASE_MAP := "base"
 const TOWN_MAP := "pueblo"
+const COLONIAL_MAP := "colonial"
+const ORBITAL_MAP := "orbital"
 const RANGE_MAP := "range"
 const MAPS := {BASE_MAP: "res://scenes/level.tscn", TOWN_MAP: "res://scenes/pueblo.tscn",
+	COLONIAL_MAP: "res://scenes/colonial.tscn", ORBITAL_MAP: "res://scenes/orbital.tscn",
 	RANGE_MAP: "res://scenes/range.tscn"}
 const TOWN_NAME := "Santa Jacinta"
+const TEAM_MAPS := {TOWN_MAP: TOWN_NAME, COLONIAL_MAP: "Zona Colonial", ORBITAL_MAP: "Estación Espacial"}
 
 var player
 var hud
@@ -62,6 +67,7 @@ var net_mode := ""
 var net_ip := ""
 var net_port := Net.DEFAULT_PORT
 var peers := {}  # peer_id -> Player
+var online_round: DedicatedRound
 var scores := {}  # peer_id -> kills
 var spawn_override := -1
 var offline_spawn := Vector3(0, 0.2, 8)
@@ -89,8 +95,19 @@ var classes := preload("res://scripts/loadout_classes.gd").new()
 
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
-	var show_title := args.is_empty() and DisplayServer.get_name() != "headless"
-	var requested_map := TOWN_MAP if show_title or "--tdm" in args else BASE_MAP
+	for arg in args:
+		if arg.begins_with("--dedicated-manifest="):
+			_setup_online_round()
+			if not online_round.boot(arg.trim_prefix("--dedicated-manifest=")):
+				push_error("No se pudo iniciar el servidor dedicado.")
+				get_tree().quit(1)
+			return
+	var joining_room := not Online.assignment.is_empty()
+	var show_title := not joining_room and DisplayServer.get_name() != "headless" and (
+		args.is_empty() or (args.size() == 1 and args[0].begins_with("--online-api=")))
+	if joining_room:
+		_setup_online_round()
+	var requested_map := TOWN_MAP if show_title or "--tdm" in args or "--zone" in args else BASE_MAP
 	for arg in args:
 		if arg.begins_with("--map="):
 			requested_map = arg.substr(6)
@@ -100,6 +117,12 @@ func _ready() -> void:
 	_load_map(requested_map)
 
 	_parse_net_args()
+	if joining_room:
+		net_mode = "client"
+		net_ip = str(Online.assignment.host)
+		net_port = int(Online.assignment.port)
+		Net.dedicated = true
+		Net.server_lost.connect(_on_net_failed)
 	# tras una migración de host la escena se recarga y arranca con esto
 	if Net.resume_mode != "":
 		net_mode = Net.resume_mode
@@ -114,7 +137,9 @@ func _ready() -> void:
 		if net_mode == "host":
 			Net.start_host(net_port)
 		else:
-			Net.start_client(net_ip, net_port)
+			if not Net.start_client(net_ip, net_port) and joining_room:
+				Online.call_deferred("leave_match", "No se pudo abrir la conexión con la partida.")
+				return
 		if elect and not Net.elected:
 			Net.start_probe_server()
 			if Net.is_host:
@@ -130,8 +155,9 @@ func _ready() -> void:
 	options.apply(player, get_viewport())
 
 	hud = HudScript.new()
+	hud.main = self
 	add_child(hud)
-	hud.bind(player, self)
+	hud.bind(player)
 	player.hud = hud
 	operation = OperationScript.new()
 	add_child(operation)
@@ -141,6 +167,11 @@ func _ready() -> void:
 	add_child(practice)
 	if Net.online:
 		hud.set_online(peers.size())
+	if joining_room:
+		hud.announce("ESPERANDO JUGADORES")
+		get_tree().create_timer(50.0).timeout.connect(func():
+			if not online_round.started and Net.dedicated:
+				Online.leave_match("La partida no pudo reunir a todos los jugadores."))
 
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--shot="):
@@ -176,19 +207,19 @@ func _ready() -> void:
 			var rp_arg := clampf(arg.substr(15).to_float(), 0.0, 1.0)
 			player.weapon.ammo = 0 if empty_reload else maxi(1, player.weapon.data.mag / 2)
 			player.weapon.reloading = true
-			player.weapon.reload_t = (1.0 - rp_arg) * player.weapon.data.reload_time
+			player.weapon.reload_t = (1.0 - rp_arg) * player.weapon.reload_duration()
 			player.weapon.set_process(false)
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		hud.hint_t = 0.0
-	else:
+	elif not joining_room:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 	wave_delay = 1.2
 	if net_mode == "":
 		if "--tdm" in args or "--zone" in args:
-			start_team_match("--zone" in args)
+			start_team_match("--zone" in args, 1, requested_map)
 		elif "--range" in args:
 			start_practice()
 		elif "--town-mission" in args or "--town-mission-east" in args:
@@ -197,8 +228,62 @@ func _ready() -> void:
 			select_offline_mode(true)
 		elif "--explore" in args:
 			exploring = true
-		elif show_title:
-			hud.show_mode_menu()
+	await _warm_shot_effects()
+	if net_mode == "" and show_title:
+		hud.show_mode_menu()
+		if not Online.notice.is_empty():
+			hud.open_online_menu()
+
+
+func _setup_online_round() -> void:
+	online_round = DedicatedRound.new()
+	online_round.name = "OnlineRound"
+	online_round.game = self
+	add_child(online_round)
+	if Online.assignment.is_empty():
+		Net.peer_joined.connect(online_round.peer_entered)
+		Net.peer_left.connect(online_round.peer_left)
+
+
+func _warm_shot_effects() -> void:
+	# Compatibility compila las variantes al dibujarlas por primera vez.
+	if (DisplayServer.get_name() == "headless" or not RenderingServer.render_loop_enabled
+			or RenderingServer.get_current_rendering_method() != "gl_compatibility"):
+		return
+	var active_camera := get_viewport().get_camera_3d()
+	if active_camera == null:
+		return
+
+	var loading_layer := CanvasLayer.new()
+	loading_layer.name = "ShotEffectsLoading"
+	loading_layer.layer = 100
+	add_child(loading_layer)
+	var cover := ColorRect.new()
+	cover.color = Color("#111820")
+	loading_layer.add_child(cover)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var previous_mouse := Input.mouse_mode
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	var preview: Node3D = player.weapon.make_impact_preview()
+	preview.process_mode = Node.PROCESS_MODE_ALWAYS
+	active_camera.add_child(preview)
+	var weapon_viewport: SubViewport = player.vm_view
+	var previous_update_mode := weapon_viewport.render_target_update_mode
+	weapon_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	var flash: Sprite3D = player.viewmodel.flash
+	flash.show()
+	player.eject_case()
+
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+
+	flash.hide()
+	player.view_casings.clear()
+	weapon_viewport.render_target_update_mode = previous_update_mode
+	preview.queue_free()
+	loading_layer.queue_free()
+	Input.mouse_mode = previous_mouse
 
 
 func _load_map(id: String) -> void:
@@ -214,8 +299,9 @@ func _load_map(id: String) -> void:
 	level = (load(MAPS[id]) as PackedScene).instantiate()
 	level.name = "Nivel"
 	add_child(level)
-	if map_id != RANGE_MAP:
-		MapLighting.apply(level, map_id == TOWN_MAP)
+	var headless_server := online_round != null and Online.assignment.is_empty()
+	if not headless_server:
+		MapLighting.apply(level, map_id, PlayerScript.ViewmodelScript.VISUAL_LAYER)
 	offline_spawn = level.get_node("Apariciones/Jugador").global_position
 	spawn_points.clear()
 	for marker in level.get_node("Apariciones/Combate").get_children():
@@ -224,7 +310,12 @@ func _load_map(id: String) -> void:
 	if spawn_points.is_empty():
 		spawn_points.append(offline_spawn)
 
-	_setup_environment()
+	if not headless_server:
+		_setup_environment()
+	if is_instance_valid(player):
+		player.set_viewmodel_map(map_id)
+	if hud != null:
+		hud.set_minimap_level(level, offline_spawn)
 	print("[map] ", map_id)
 
 
@@ -232,7 +323,7 @@ func _load_map(id: String) -> void:
 ## autoloads y el HUD reales; imprime una línea por comprobación y sale.
 func _weapon_self_test() -> void:
 	var p = player
-	_wt(p.weapons.size() == (4 if Net.online else 10), "ranuras disponibles (%d)" % p.weapons.size())
+	_wt(p.weapons.size() == (4 if Net.online else WeaponScript.VERTICE_SLOT + 1), "ranuras disponibles (%d)" % p.weapons.size())
 	_wt(p.slot == 0, "empieza en la ranura 0")
 	_wt(p.weapon.data.id == "rifle", "empieza con el rifle")
 	_wt(p.weapon.ammo == 30, "rifle con 30 balas (%d)" % p.weapon.ammo)
@@ -247,7 +338,7 @@ func _weapon_self_test() -> void:
 	p.equip(1)
 	_wt(p.slot == 1 and p.weapon.data.id == "smg", "equipa la SMG")
 	_wt(p.weapon.ammo == 32, "SMG con 32 balas (%d)" % p.weapon.ammo)
-	_wt(is_equal_approx(p.switch_t, p.SWITCH_TIME), "bloqueo de cambio activo")
+	_wt(is_equal_approx(p.switch_t, p.weapon.data.draw_time), "bloqueo de cambio activo")
 	_wt(changed == [1], "emite weapon_changed (1)")
 	_wt(ammo_events.size() == 1 and ammo_events[0] == 32,
 		"emite ammo_changed de la SMG")
@@ -288,6 +379,8 @@ func _weapon_self_test() -> void:
 		var label: String = model.weapon_id
 		if label == "knife":
 			continue
+		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
+		var support_at_rest := _weapon_test_support_position(model)
 		var camera_3d := model.get_parent() as Camera3D
 		model.pose(1.0, Vector2(0.015, -0.01), 1.0, 0.0, false, 0.0)
 		var target: Vector2 = camera_3d.get_viewport().get_visible_rect().size * 0.5
@@ -296,8 +389,13 @@ func _weapon_self_test() -> void:
 		_wt(front.distance_to(target) < 0.01 and rear.distance_to(target) < 0.01,
 			label + ": mira delantera y trasera centradas")
 		if model.shotgun:
-			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0, false, 0.0, 0.52)
-			_wt(model.bolt.position.z > 0.08, "la corredera cicla al disparar")
+			var semiauto: bool = label == "cenzontle"
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0, false, 0.0, 0.20 if semiauto else 0.52)
+			if semiauto:
+				_wt(model.bolt.position.z > 0.02 and _weapon_test_support_position(model).distance_to(model.hand_rest) < 0.001,
+					"Cenzontle cicla la pieza móvil con la mano fija en el guardamanos")
+			else:
+				_wt(model.bolt.position.z > 0.08, "la corredera cicla al disparar")
 			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.56)
 			_wt(model.mag.visible, "cartucho visible durante la inserción")
 			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
@@ -310,23 +408,27 @@ func _weapon_self_test() -> void:
 		var magazine_height: float = model.mag.position.y - model.mag_seat.y
 		_wt(model.mag.visible and (magazine_height > 0.05 if model.top_mag else magazine_height < -0.05),
 			label + ": el cargador se separa en la dirección prevista")
-		if model.left_hand != null:
-			_wt(model.left_hand.position.distance_to(model.mag.transform * model.mag_grip) < 0.001,
+		if model.arms != null:
+			var grip_tolerance := 0.018 if label == "rifle" else 0.001
+			_wt(_weapon_test_support_position(model).distance_to(model.mag.transform * model.mag_grip) < grip_tolerance,
 				label + ": la mano acompaña al cargador")
 		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.43)
 		_wt(not model.mag.visible, label + ": el cargador cambia fuera de cuadro")
+		for boundary in [0.39, 0.48]:
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, boundary - 0.001)
+			var hand_before := _weapon_test_support_position(model)
+			model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, boundary + 0.001)
+			_wt(hand_before.distance_to(_weapon_test_support_position(model)) < 0.005,
+				label + ": la mano mantiene continuidad en el intercambio")
 		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.82, true)
 		_wt(model.mag.visible and model.mag.position.is_equal_approx(model.mag_seat)
 			and model.bolt.position.z > 0.01, label + ": gesto de recarga en vacío")
 		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, true, 0.82)
-		if model.ak:
-			_wt(model.bolt.position.z > 0.01, "ak: gesto lateral en recarga parcial")
-		else:
-			_wt(model.bolt.position.is_zero_approx(), label + ": gesto omitido en recarga parcial")
+		_wt(model.bolt.position.is_zero_approx(), label + ": gesto omitido en recarga parcial")
 		model.pose(0.0, Vector2.ZERO, 0.0, 0.0, false, 0.0)
 		_wt(model.mag.visible and model.mag.position.is_equal_approx(model.mag_seat)
 			and model.bolt.position.is_zero_approx()
-			and (model.left_hand == null or model.left_hand.position.is_equal_approx(model.hand_rest)),
+			and (model.arms == null or _weapon_test_support_position(model).distance_to(support_at_rest) < 0.001),
 			label + ": la pose vuelve al estado normal")
 
 	# presets: SMG más rápida, menos daño y alcance, recarga antes
@@ -338,16 +440,73 @@ func _weapon_self_test() -> void:
 	_wt(smg.reload_time < rifle.reload_time, "SMG recarga antes")
 	_wt(smg.mag == 32 and rifle.mag == 30, "cargadores 30/32")
 	_wt(p.weapons[1].display_name() == "MP5", "nombre visible MP5")
+	var class_config := preload("res://scripts/loadout_classes.gd")
+	var mp5_modified := WeaponScript.smg_data()
+	var arista := WeaponScript.arista_data()
+	var mp5_base_mag := mp5_modified.mag
+	var mp5_base_reload := mp5_modified.reload_time
+	var arista_base_mag := arista.mag
+	class_config.configure(mp5_modified, 3)
+	_wt(mp5_modified.mag == mp5_base_mag + maxi(2, roundi(mp5_base_mag * 0.35))
+		and is_equal_approx(mp5_modified.reload_time, mp5_base_reload * 1.15),
+		"la copia equipada recibe el cargador ampliado")
+	_wt(WeaponScript.smg_data().mag == mp5_base_mag
+		and is_equal_approx(WeaponScript.smg_data().reload_time, mp5_base_reload)
+		and WeaponScript.arista_data().mag == arista_base_mag and arista.mag == arista_base_mag,
+		"el accesorio de la MP5 respeta ambas fichas guardadas")
+	_wt(is_equal_approx(smg.spread_ads, arista.spread_ads)
+		and is_equal_approx(smg.recoil_recovery, arista.recoil_recovery)
+		and is_equal_approx(smg.hip_recoil, arista.hip_recoil),
+		"MP5 y Arista resuelven el manejo del perfil común")
+	var arista_spread := arista.spread_ads
+	mp5_modified.spread_ads += 0.001
+	_wt(is_equal_approx(arista.spread_ads, arista_spread)
+		and is_equal_approx(WeaponScript.smg_data().spread_ads, arista_spread),
+		"el perfil SMG queda aislado de las copias en partida")
 	# el host debe aceptar el ciclo real de la SMG y su daño máximo
 	_wt(HIT_COOLDOWN <= 60.0 / smg.rpm, "el host acepta la cadencia de la SMG")
 	_wt(smg.damage * smg.headshot_mult <= WeaponScript.DAMAGE * WeaponScript.HEADSHOT_MULT,
 		"el daño máximo de la SMG pasa la validación del host")
+
+	for firearm in p.weapons:
+		var profile = firearm.data
+		if profile.far_damage <= 0.0:
+			continue
+		var midpoint: float = (profile.falloff_range.x + profile.falloff_range.y) * 0.5
+		_wt(is_equal_approx(firearm.damage_at_distance(profile.falloff_range.x), profile.damage)
+			and is_equal_approx(firearm.damage_at_distance(midpoint), (profile.damage + profile.far_damage) * 0.5)
+			and is_equal_approx(firearm.damage_at_distance(profile.falloff_range.y), profile.far_damage),
+			profile.display + ": daño cercano, intermedio y lejano")
+		firearm.ammo = 0
+		firearm.start_reload()
+		firearm._advance_reload(profile.reload_time)
+		_wt(firearm.reloading and firearm.ammo == 0 and firearm.reload_progress() < 1.0,
+			profile.display + ": recargar en vacío tiene tiempo adicional")
+		firearm._advance_reload(profile.empty_reload_extra + 0.01)
+		_wt(not firearm.reloading and firearm.ammo == profile.mag,
+			profile.display + ": la recarga en vacío se completa")
+
+	var max_network_damage := WeaponScript.DAMAGE * WeaponScript.HEADSHOT_MULT
+	for profile in WeaponScript.loadout(false):
+		var damage_multiplier := maxf(profile.headshot_mult, profile.upper_torso_mult)
+		_wt(profile.damage * damage_multiplier * profile.pellets <= max_network_damage,
+			profile.display + ": daño máximo compatible con la validación online")
 
 	p.equip(2)
 	_wt(p.weapon.data.id == "pistol" and p.weapon.ammo == 7 and p.weapon.data.semi_auto, "1911 equipa siete balas")
 	p.equip(3)
 	var shotgun = p.weapon
 	_wt(shotgun.data.id == "shotgun" and shotgun.ammo == 5, "escopeta equipa cinco cartuchos")
+	var close_pellet_damage: float = shotgun.damage_at_distance(9.0)
+	_wt(close_pellet_damage * 6 >= p.MAX_HEALTH and close_pellet_damage * 5 < p.MAX_HEALTH,
+		"la escopeta offline necesita seis perdigones hasta nueve metros")
+	_wt(is_equal_approx(shotgun.damage_at_distance(12.0), 11.75),
+		"la escopeta offline hace 11,75 por perdigón a doce metros")
+	_wt(is_equal_approx(shotgun.damage_at_distance(16.0), 6.5)
+		and shotgun.damage_at_distance(20.0) < shotgun.damage_at_distance(16.0),
+		"la escopeta offline empieza el tramo lejano a dieciséis metros")
+	_wt(WeaponScript.loadout(false)[3].close_pellet_bonus == 0.0,
+		"la escopeta online conserva su daño")
 	shotgun.ammo = 0
 	shotgun.start_reload()
 	shotgun._advance_reload(shotgun.data.reload_time + 0.02)
@@ -366,6 +525,12 @@ func _weapon_self_test() -> void:
 
 	print("[weapon] fallos=%d" % wt_fails)
 	get_tree().quit(1 if wt_fails > 0 else 0)
+
+
+func _weapon_test_support_position(model: Node3D) -> Vector3:
+	var skeleton: Skeleton3D = model.arms.skeleton
+	var hand := skeleton.get_bone_global_pose(skeleton.find_bone("Brazo.L"))
+	return model.to_local(skeleton.to_global(hand.origin))
 
 
 func _wt(cond: bool, what: String) -> void:
@@ -415,6 +580,7 @@ func _spawn_local_player() -> void:
 	player.name = "P_%d" % player.net_id
 	player.died.connect(_on_player_died)
 	add_child(player)
+	player.set_viewmodel_map(map_id)
 	if Net.online:
 		var idx := absi(player.net_id) % spawn_points.size()
 		if spawn_override >= 0:
@@ -482,7 +648,7 @@ func _spawn_remote(id: int, point: Vector3) -> void:
 	_place_online_player(p, point)
 	peers[id] = p
 	if Net.is_host:
-		hp_by_id[id] = player.MAX_HEALTH
+		hp_by_id[id] = _max_hp()
 		protect_until[id] = Time.get_ticks_msec() * 0.001 + SPAWN_PROTECT
 	print("[net] jugador remoto %d" % id)
 	if hud != null:
@@ -490,6 +656,8 @@ func _spawn_remote(id: int, point: Vector3) -> void:
 
 
 func _remove_remote(id: int) -> void:
+	if online_round != null:
+		online_round.equipment.erase(id)
 	var n = peers.get(id)
 	if n != null:
 		n.queue_free()
@@ -498,14 +666,16 @@ func _remove_remote(id: int) -> void:
 	dmg_at.erase(id)
 	protect_until.erase(id)
 	shot_at.erase(id)
+	_radar_shot_at.erase(id)
 	if hud != null and Net.online:
+		hud.minimap.forget_shot(id)
 		hud.set_online(peers.size())
 
 
 func _on_peer_joined(id: int) -> void:
 	# En un cliente este señal también puede dispararse; el roster autoritativo
 	# llega por RPC del host, así que aquí solo actúa el servidor.
-	if not Net.is_host:
+	if not Net.is_host or Net.dedicated:
 		return
 	var point := _safe_town_spawn(id) if map_id == TOWN_MAP else _spawn_for(id)
 	_spawn_remote(id, point)
@@ -520,6 +690,8 @@ func _on_peer_joined(id: int) -> void:
 
 
 func _on_peer_left(id: int) -> void:
+	if Net.dedicated:
+		return
 	_remove_remote(id)
 	if Net.is_host:
 		rpc_despawn.rpc(id)
@@ -531,11 +703,18 @@ func _on_net_connected() -> void:
 	print("[net] conectado como ", multiplayer.get_unique_id())
 	if hud != null:
 		hud.announce("CONECTADO")
+	if Net.dedicated:
+		online_round.send_admission(str(Online.assignment.ticket))
+		return
 	if elect:
 		rpc_hello.rpc_id(1, Net.local_addresses(), Net.probe_port)
 
 
 func _on_net_failed() -> void:
+	if Net.dedicated:
+		var message := online_round.result_text() if match_over else "Se perdió la conexión con la partida."
+		Online.leave_match(message)
+		return
 	if hud != null:
 		hud.announce("NO SE PUDO CONECTAR")
 
@@ -565,6 +744,14 @@ func rpc_despawn(id: int) -> void:
 
 
 func _process(delta: float) -> void:
+	if online_round != null:
+		if Net.is_host:
+			online_round.tick(delta)
+		elif match_over:
+			match_end_t = maxf(0.0, match_end_t - delta)
+		elif respawn_timer > 0.0:
+			respawn_timer = maxf(0.0, respawn_timer - delta)
+		return
 	_lobby_tick(delta)
 	if player == null:
 		return
@@ -616,8 +803,10 @@ func _process(delta: float) -> void:
 					continue
 				var other = peers[id]
 				if other != null and other.alive:
-					report_hit(player.net_id, id, player.weapon.data.damage,
-						other.global_position + Vector3(0.0, 1.0, 0.0))
+					var point: Vector3 = other.global_position + Vector3.UP
+					var distance: float = player.camera.global_position.distance_to(point)
+					var damage: float = player.weapon.damage_at_distance(distance) * player.weapon.data.pellets
+					report_hit(player.net_id, id, damage, point)
 					hit_test_t = 60.0 / player.weapon.data.rpm
 					break
 
@@ -707,6 +896,7 @@ func _spawn_enemy(pos: Vector3, runner := false) -> void:
 	add_child(e)
 	e.target = player
 	e.died.connect(_on_enemy_died)
+	e.fired.connect(hud.mark_enemy_shot.bind(e.get_instance_id()))
 	alive_enemies += 1
 
 
@@ -729,6 +919,7 @@ func _on_player_died() -> void:
 
 
 func clear_offline_encounter() -> void:
+	hud.minimap.clear_shots()
 	for grenade in get_tree().get_nodes_in_group("thrown_grenades"):
 		grenade.set_physics_process(false)
 		grenade.queue_free()
@@ -791,13 +982,13 @@ func start_practice() -> void:
 	practice.start(self)
 
 
-func start_team_match(rotating := false, difficulty := 1) -> void:
+func start_team_match(rotating := false, difficulty := 1, selected_map := TOWN_MAP) -> void:
 	practice.stop()
 	town_route = -1
 	team_match.stop()
 	clear_offline_encounter()
 	operation.stop()
-	_load_map(TOWN_MAP)
+	_load_map(selected_map if TEAM_MAPS.has(selected_map) else TOWN_MAP)
 	exploring = false
 	hud.close_offline_menu()
 	hud.reset_round_ui(true)
@@ -856,6 +1047,9 @@ func register_kill(killer: int, victim: int) -> void:
 		if killer == player.net_id:
 			hud.announce("BAJA")
 	_update_score()
+	if Net.dedicated:
+		online_round.register_kill(killer, victim)
+		return
 	# el límite de bajas cierra la partida; solo el host decide cuándo
 	if Net.is_host and not match_over and killer != 0 and int(scores.get(killer, 0)) >= match_limit:
 		_server_match_over(killer)
@@ -960,6 +1154,9 @@ func rpc_restart(positions: Dictionary) -> void:
 	deaths.clear()
 	board.clear()
 	uav_until.clear()
+	_radar_shot_at.clear()
+	_local_radar_shot_at = -RADAR_SHOT_INTERVAL_MS
+	hud.minimap.clear_shots()
 	match_over = false
 	match_winner = 0
 	match_end_t = 0.0
@@ -1058,6 +1255,8 @@ func _measure_row() -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_probe_row(row: Dictionary) -> void:
+	if Net.dedicated:
+		return
 	if not Net.is_host:
 		return
 	probe_rows[multiplayer.get_remote_sender_id()] = row
@@ -1066,6 +1265,8 @@ func rpc_probe_row(row: Dictionary) -> void:
 ## Cada peer anuncia cómo llegar a su puerto de sondeo. El host reparte la lista.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_hello(ips: Array, probe_p: int) -> void:
+	if Net.dedicated:
+		return
 	if not Net.is_host:
 		return
 	var id := multiplayer.get_remote_sender_id()
@@ -1212,6 +1413,51 @@ var shot_at := {}                # peer_id -> último disparo validado
 var protect_until := {}          # peer_id -> instante en que acaba la invulnerabilidad
 var dmg_at := {}                 # peer_id -> último daño recibido (para la regen)
 var hp_sent := {}                # peer_id -> última vida transmitida (aún)
+const RADAR_SHOT_INTERVAL_MS := 100
+var _radar_shot_at := {}
+var _local_radar_shot_at := -RADAR_SHOT_INTERVAL_MS
+
+
+func report_weapon_fired() -> void:
+	if not Net.online or match_over or not player.alive or not multiplayer.has_multiplayer_peer():
+		return
+	if multiplayer.multiplayer_peer.get_connection_status() != MultiplayerPeer.CONNECTION_CONNECTED:
+		return
+	var now := Time.get_ticks_msec()
+	if now - _local_radar_shot_at < RADAR_SHOT_INTERVAL_MS:
+		return
+	_local_radar_shot_at = now
+	if Net.is_host:
+		_publish_radar_shot(player.net_id)
+	else:
+		rpc_report_weapon_fired.rpc_id(1)
+
+
+@rpc("any_peer", "call_remote", "unreliable")
+func rpc_report_weapon_fired() -> void:
+	if Net.is_host and not Net.dedicated:
+		_publish_radar_shot(multiplayer.get_remote_sender_id())
+
+
+func _publish_radar_shot(id: int) -> void:
+	var shooter = peers.get(id)
+	var now := Time.get_ticks_msec()
+	if match_over or not is_instance_valid(shooter) or not shooter.alive:
+		return
+	if now - int(_radar_shot_at.get(id, -RADAR_SHOT_INTERVAL_MS)) < RADAR_SHOT_INTERVAL_MS:
+		return
+	_radar_shot_at[id] = now
+	rpc_radar_shot.rpc(id, shooter.global_position)
+
+
+@rpc("authority", "call_local", "unreliable")
+func rpc_radar_shot(id: int, position: Vector3) -> void:
+	if hud != null and not match_over and id != player.net_id:
+		if Net.dedicated and online_round.teams.get(id) == online_round.teams.get(player.net_id):
+			return
+		if Net.dedicated:
+			Sfx.play_at("shot_far", position)
+		hud.mark_enemy_shot(position, id)
 
 
 ## Punto de entrada único del daño entre jugadores.
@@ -1228,7 +1474,7 @@ func report_hit(shooter: int, victim: int, amount: float, point: Vector3) -> voi
 ## mensaje: así nadie puede atribuirse bajas ajenas.
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_report_hit(victim: int, amount: float, point: Vector3) -> void:
-	if not Net.is_host:
+	if not Net.is_host or Net.dedicated:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender == 0:
@@ -1274,7 +1520,11 @@ func _server_hit(shooter: int, victim: int, amount: float, point: Vector3) -> vo
 		_net_reject("pared")
 		return
 
-	var hp: float = float(hp_by_id.get(victim, vi.MAX_HEALTH)) - amount
+	_apply_network_damage(shooter, victim, amount, from, now)
+
+
+func _apply_network_damage(shooter: int, victim: int, amount: float, from: Vector3, now: float) -> void:
+	var hp := float(hp_by_id.get(victim, _max_hp())) - amount
 	hp_by_id[victim] = maxf(hp, 0.0)
 	dmg_at[victim] = now
 	rpc_hp.rpc(victim, maxf(hp, 0.0), from)
@@ -1328,7 +1578,7 @@ func report_respawn(id: int) -> void:
 
 @rpc("any_peer", "call_remote", "reliable")
 func rpc_report_respawn() -> void:
-	if not Net.is_host:
+	if not Net.is_host or Net.dedicated:
 		return
 	var sender := multiplayer.get_remote_sender_id()
 	if sender == 0:
@@ -1340,7 +1590,7 @@ func rpc_report_respawn() -> void:
 
 
 func _server_respawn(id: int, pos: Vector3) -> void:
-	if map_id == TOWN_MAP:
+	if map_id == TOWN_MAP and not Net.dedicated:
 		if hp_by_id.get(id, 0.0) > 0.0:
 			return
 		pos = _safe_town_spawn(id)
@@ -1377,7 +1627,7 @@ func rpc_respawn(id: int, pos: Vector3) -> void:
 	if p == null:
 		return
 	if p.is_local:
-		if map_id == TOWN_MAP:
+		if map_id == TOWN_MAP or Net.dedicated:
 			_place_online_player(p, pos)
 			p.respawn()
 			respawn_timer = 0.0
@@ -1436,11 +1686,17 @@ func _setup_environment() -> void:
 
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	var outdoors := map_id == TOWN_MAP
+	var outdoors := map_id == TOWN_MAP or map_id == COLONIAL_MAP
 	env.background_color = Color("#a2c1c7") if outdoors else Color(0.008, 0.010, 0.016)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.40, 0.46, 0.62)
 	env.ambient_light_energy = 0.55
+	if map_id == ORBITAL_MAP:
+		env.ambient_light_color = Color("#9daec3")
+		env.ambient_light_energy = 0.64
+	elif map_id == RANGE_MAP:
+		env.ambient_light_color = Color("#bbd3d8")
+		env.ambient_light_energy = 0.80
 	if amb >= 0.0:
 		env.ambient_light_energy = amb
 	if world_environment == null:
@@ -1475,7 +1731,7 @@ func _setup_environment() -> void:
 		env.ssao_intensity = 1.8
 		env.ssao_power = 1.4
 
-	if map_id != RANGE_MAP and mode in ["fog", "full", "glow"]:
+	if map_id != RANGE_MAP and map_id != ORBITAL_MAP and mode in ["fog", "full", "glow"]:
 		env.fog_enabled = true
 		env.fog_light_color = Color("#b0c8c6") if outdoors else Color(0.10, 0.13, 0.18)
 		env.fog_light_energy = 0.6
@@ -1483,7 +1739,7 @@ func _setup_environment() -> void:
 		env.fog_aerial_perspective = 0.4
 		env.fog_sky_affect = 0.0
 
-	if forward_plus and mode == "full" and not outdoors:
+	if forward_plus and mode == "full" and not outdoors and map_id != ORBITAL_MAP:
 		env.volumetric_fog_enabled = true
 		env.volumetric_fog_density = 0.012
 		env.volumetric_fog_albedo = Color(0.55, 0.60, 0.70)

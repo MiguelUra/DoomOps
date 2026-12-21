@@ -1,0 +1,42 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Francotirador"
+script = ExtResource("1")
+id = "sniper"
+display = "Francotirador"
+role = ""
+damage = 88.0
+headshot_mult = 1.65
+upper_torso_mult = 1.16
+falloff_range = Vector2(45, 90)
+far_damage = 73.0
+range = 420.0
+pellets = 1
+close_pellet_bonus = 0.0
+rpm = 48.0
+mag = 5
+reload_time = 2.65
+empty_reload_extra = 0.28
+semi_auto = true
+shell_reload = false
+bolt_action = true
+melee = false
+sprint_recovery = 0.23
+spread_hip = 0.055
+spread_ads = 0.0008
+ads_fov = 25.0
+scoped = true
+ads_rate = 3.25
+ads_move_scale = 0.72
+draw_time = 0.46
+recoil_pitch = 0.043
+recoil_yaw = 0.005
+recoil_recovery = 6.8
+hip_recoil = 1.22
+recoil_pattern = PackedVector2Array(1.21, -0.33, 1.12, 0.28, 1.17, -0.2)
+view_kick = 1.18
+sound_pitch = 1.0
+shot_sound = "sniper_shot"

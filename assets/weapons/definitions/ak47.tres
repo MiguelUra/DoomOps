@@ -1,0 +1,32 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "AK-47"
+script = ExtResource("1")
+id = "ak"
+display = "AK-47"
+damage = 34.0
+headshot_mult = 1.6
+falloff_range = Vector2(25, 58)
+far_damage = 24.0
+range = 215.0
+rpm = 575.0
+mag = 30
+reload_time = 2.18
+empty_reload_extra = 0.24
+sprint_recovery = 0.19
+spread_hip = 0.026
+spread_ads = 0.0031
+ads_fov = 55.0
+ads_rate = 4.5
+ads_move_scale = 0.87
+draw_time = 0.36
+recoil_pitch = 0.049
+recoil_yaw = 0.013
+recoil_recovery = 8.8
+hip_recoil = 1.31
+recoil_pattern = PackedVector2Array(0.95, 0.13, 1.06, 0.35, 1.14, 0.56, 1.19, 0.74, 1.17, -0.47, 1.14, -0.56)
+view_kick = 0.88
+sound_pitch = 0.84

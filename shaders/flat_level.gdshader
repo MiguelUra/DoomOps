@@ -63,7 +63,9 @@ void fragment() {
 		float shadow = 0.0;
 		if (ground_shadow_strength > 0.0 && n.y > 0.8 && abs(world_pos.y) < 0.08) {
 			vec2 uv = (world_pos.xz - ground_shadow_area.xy) / ground_shadow_area.zw;
-			shadow = texture(ground_shadow_mask, uv).r * ground_shadow_strength;
+			if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
+				shadow = texture(ground_shadow_mask, uv).r * ground_shadow_strength;
+			}
 		}
 		ALBEDO = c * tint * tone * ao * (1.0 - shadow);
 	}

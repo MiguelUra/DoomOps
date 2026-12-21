@@ -1,0 +1,41 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Cuchillo"
+script = ExtResource("1")
+id = "knife"
+display = "Cuchillo"
+role = ""
+damage = 100.0
+headshot_mult = 2.0
+upper_torso_mult = 1.0
+falloff_range = Vector2(0, 0)
+far_damage = 0.0
+range = 1.7
+pellets = 1
+close_pellet_bonus = 0.0
+rpm = 96.0
+mag = 0
+reload_time = 1.9
+empty_reload_extra = 0.2
+semi_auto = true
+shell_reload = false
+bolt_action = false
+melee = true
+sprint_recovery = 0.09
+spread_hip = 0.023
+spread_ads = 0.0022
+ads_fov = 55.0
+ads_rate = 6.5
+ads_move_scale = 1.0
+draw_time = 0.19
+recoil_pitch = 0.0
+recoil_yaw = 0.0
+recoil_recovery = 10.0
+hip_recoil = 1.0
+recoil_pattern = PackedVector2Array()
+view_kick = 0.0
+sound_pitch = 1.0
+shot_sound = "shot"

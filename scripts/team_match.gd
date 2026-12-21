@@ -1,8 +1,11 @@
 extends Node
 ## Duelo por equipos local. La simulación y el marcador viven en esta escena.
 
+signal player_shot_reported(hearers: int)
+
 const Zone := preload("res://scripts/rotating_zone.gd")
 const Bot := preload("res://scripts/team_bot.gd")
+const Weapon := preload("res://scripts/weapon.gd")
 const TEAM_SIZE := 6
 const SCORE_LIMIT := 50
 const ROUND_TIME := 480.0
@@ -52,7 +55,7 @@ func start(main, rotating := false, difficulty_level := 1) -> void:
 	if rotating:
 		zone = Zone.new()
 		for marker in game.level.get_node("ZonasRotatorias").get_children():
-			zone.locations.append(marker.global_position)
+			zone.locations.append(marker)
 		add_child(zone)
 	var sides: Array = [[], []]
 	for point in game.spawn_points:
@@ -125,15 +128,40 @@ func _spawn_member(slot: int, point: Vector3) -> void:
 		bot.label = member.label
 		bot.lane = member.lane
 		bot.difficulty = difficulty
-		bot.rally = Vector3([-26.0, 0.0, 26.0][member.lane], point.y, 9.0 if point.z > 0.0 else -9.0)
+		bot.rally = _lane_rally(member.lane, point)
 		bot.position = point
 		bot.rotation.y = yaw
 		member.unit = bot
+		if member.team != members[0].team:
+			bot.fired.connect(game.hud.mark_enemy_shot.bind(bot.get_instance_id()))
 		add_child(bot)
+
+
+func _lane_rally(lane: int, spawn: Vector3) -> Vector3:
+	var side := "Bravo" if spawn.z < 0.0 else "Alfa"
+	var routes := game.level.get_node_or_null("RutasCombate/" + side) as Node3D
+	if routes != null:
+		return (routes.get_child(lane) as Marker3D).global_position
+	return Vector3([-26.0, 0.0, 26.0][lane], spawn.y, 9.0 if spawn.z > 0.0 else -9.0)
 
 
 func score_limit() -> int:
 	return Zone.SCORE_LIMIT if zone != null else SCORE_LIMIT
+
+
+func report_player_shot(origin: Vector3, radius: float) -> void:
+	if not active or finished:
+		return
+	var space := game.player.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
+	var hearers := 0
+	for member in members:
+		if member.team == members[0].team or not is_instance_valid(member.unit) or not member.unit.alive:
+			continue
+		var listener := member.unit.global_position + Vector3.UP * 1.45
+		if Weapon.can_hear_shot(space, origin, listener, radius):
+			member.unit.heard_player_shot_at = elapsed
+			hearers += 1
+	player_shot_reported.emit(hearers)
 
 
 func _choose_spawn(team: int) -> Vector3:

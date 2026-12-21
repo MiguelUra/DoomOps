@@ -1,0 +1,36 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Vértice"
+script = ExtResource("1")
+id = "vertice"
+display = "Vértice"
+role = "Rifle de asalto de ráfagas a media distancia"
+damage = 29.0
+headshot_mult = 1.65
+falloff_range = Vector2(26, 56)
+far_damage = 22.0
+range = 210.0
+rpm = 800.0
+burst_size = 3
+burst_recovery = 0.24
+mag = 30
+reload_time = 2.06
+empty_reload_extra = 0.26
+sprint_recovery = 0.17
+spread_hip = 0.026
+spread_ads = 0.0019
+ads_fov = 54.0
+ads_rate = 5.45
+ads_move_scale = 0.92
+draw_time = 0.35
+recoil_pitch = 0.029
+recoil_yaw = 0.007
+recoil_recovery = 10.5
+hip_recoil = 1.40
+recoil_pattern = PackedVector2Array(0.86, -0.18, 1.02, 0.27, 1.21, 0.38)
+view_kick = 0.53
+sound_pitch = 1.05
+shot_sound = "shot"

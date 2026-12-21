@@ -1,16 +1,19 @@
 [gd_scene format=3]
 
 [sub_resource type="StandardMaterial3D" id="suelo"]
-shading_mode = 0
-albedo_color = Color(0.21, 0.26, 0.26, 1)
+albedo_color = Color(0.24, 0.29, 0.29, 1)
+metallic_specular = 0.2
+roughness = 0.93
 
 [sub_resource type="StandardMaterial3D" id="muro"]
-shading_mode = 0
 albedo_color = Color(0.37, 0.44, 0.44, 1)
+metallic_specular = 0.2
+roughness = 0.9
 
 [sub_resource type="StandardMaterial3D" id="fondo"]
-shading_mode = 0
 albedo_color = Color(0.20, 0.33, 0.34, 1)
+metallic_specular = 0.2
+roughness = 0.9
 
 [sub_resource type="StandardMaterial3D" id="linea"]
 shading_mode = 0
@@ -76,8 +79,9 @@ material = SubResource("linea")
 size = Vector3(0.065, 0.012, 42)
 
 [sub_resource type="StandardMaterial3D" id="techumbre"]
-shading_mode = 0
-albedo_color = Color(0.14, 0.18, 0.18, 1)
+albedo_color = Color(0.20, 0.24, 0.24, 1)
+metallic_specular = 0.2
+roughness = 0.94
 
 [sub_resource type="StandardMaterial3D" id="luz"]
 shading_mode = 0
@@ -184,6 +188,9 @@ position = Vector3(0, 0.05, 4)
 
 [node name="Blancos" type="Node3D" parent="."]
 
+[node name="BlancoCercano" type="Marker3D" parent="Blancos"]
+position = Vector3(2, 0, 0.8)
+
 [node name="Blanco1" type="Marker3D" parent="Blancos"]
 position = Vector3(-1.65, 0, -6)
 
@@ -213,6 +220,14 @@ mesh = SubResource("MeshViga")
 position = Vector3(0, 3.77, 3)
 mesh = SubResource("MeshLuz")
 
+[node name="Luminaria" type="OmniLight3D" parent="Luz0"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1
+
 [node name="Viga1" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.87, -5)
 mesh = SubResource("MeshViga")
@@ -220,6 +235,14 @@ mesh = SubResource("MeshViga")
 [node name="Luz1" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.77, -5)
 mesh = SubResource("MeshLuz")
+
+[node name="Luminaria" type="OmniLight3D" parent="Luz1"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1
 
 [node name="Viga2" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.87, -13)
@@ -229,6 +252,14 @@ mesh = SubResource("MeshViga")
 position = Vector3(0, 3.77, -13)
 mesh = SubResource("MeshLuz")
 
+[node name="Luminaria" type="OmniLight3D" parent="Luz2"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1
+
 [node name="Viga3" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.87, -21)
 mesh = SubResource("MeshViga")
@@ -236,6 +267,14 @@ mesh = SubResource("MeshViga")
 [node name="Luz3" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.77, -21)
 mesh = SubResource("MeshLuz")
+
+[node name="Luminaria" type="OmniLight3D" parent="Luz3"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1
 
 [node name="Viga4" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.87, -29)
@@ -245,6 +284,14 @@ mesh = SubResource("MeshViga")
 position = Vector3(0, 3.77, -29)
 mesh = SubResource("MeshLuz")
 
+[node name="Luminaria" type="OmniLight3D" parent="Luz4"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1
+
 [node name="Viga5" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.87, -37)
 mesh = SubResource("MeshViga")
@@ -252,3 +299,11 @@ mesh = SubResource("MeshViga")
 [node name="Luz5" type="MeshInstance3D" parent="."]
 position = Vector3(0, 3.77, -37)
 mesh = SubResource("MeshLuz")
+
+[node name="Luminaria" type="OmniLight3D" parent="Luz5"]
+position = Vector3(0, -0.18, 0)
+light_color = Color(0.88, 0.97, 1, 1)
+light_energy = 0.75
+light_specular = 0.25
+omni_range = 10.0
+omni_attenuation = 1.1

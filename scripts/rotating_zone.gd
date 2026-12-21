@@ -6,9 +6,7 @@ const SCORE_LIMIT := 90
 const RADIUS := 6.0
 const COLORS := [Color("#75e4de"), Color("#ff9a7e")]
 const NEUTRAL := Color("#ffd083")
-const NAMES := ["Mercado", "Plaza", "Calle Alta"]
-
-var locations: Array[Vector3] = []
+var locations: Array[Marker3D] = []
 var index := 0
 var remaining := DURATION
 var controlling_team := -1
@@ -49,8 +47,8 @@ func _set_zone(next: int) -> void:
 	controlling_team = -1
 	contested = false
 	credit = 0.0
-	global_position = locations[index]
-	marker.text = "◆  " + NAMES[index].to_upper()
+	global_position = locations[index].global_position
+	marker.text = "◆  " + _location_name().to_upper()
 	_refresh_color()
 
 
@@ -93,7 +91,7 @@ func _refresh_color() -> void:
 
 func status(camera: Camera3D) -> String:
 	var control: String = "En disputa" if contested else ("Libre" if controlling_team < 0 else ["Alfa", "Bravo"][controlling_team])
-	var summary := "%s  ·  %s  ·  %d s" % [NAMES[index], control, ceili(remaining)]
+	var summary := "%s  ·  %s  ·  %d s" % [_location_name(), control, ceili(remaining)]
 	var offset := global_position - camera.global_position
 	offset.y = 0.0
 	if offset.length_squared() > RADIUS * RADIUS:
@@ -103,3 +101,8 @@ func status(camera: Camera3D) -> String:
 		var arrow: String = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][posmod(roundi(angle / (PI / 4.0)), 8)]
 		summary += "  ·  %s %d m" % [arrow, roundi(offset.length())]
 	return summary
+
+
+func _location_name() -> String:
+	var location := locations[index]
+	return str(location.get_meta("nombre", str(location.name).capitalize()))

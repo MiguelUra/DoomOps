@@ -1,0 +1,41 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Sierra G3"
+script = ExtResource("1")
+id = "sierra"
+display = "Sierra G3"
+role = "Ráfagas a media distancia"
+damage = 44.0
+headshot_mult = 1.6
+upper_torso_mult = 1.0
+falloff_range = Vector2(34, 72)
+far_damage = 34.0
+range = 290.0
+pellets = 1
+close_pellet_bonus = 0.0
+rpm = 340.0
+mag = 20
+reload_time = 2.33
+empty_reload_extra = 0.25
+semi_auto = true
+shell_reload = false
+bolt_action = false
+melee = false
+sprint_recovery = 0.2
+spread_hip = 0.023
+spread_ads = 0.0017
+ads_fov = 49.0
+ads_rate = 4.0
+ads_move_scale = 0.85
+draw_time = 0.4
+recoil_pitch = 0.037
+recoil_yaw = 0.006
+recoil_recovery = 10.5
+hip_recoil = 1.38
+recoil_pattern = PackedVector2Array(1.12, -0.27, 0.96, 0.33, 1.08, -0.41)
+view_kick = 0.75
+sound_pitch = 0.91
+shot_sound = "shot"

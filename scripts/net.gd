@@ -13,6 +13,7 @@ extends Node
 
 const DEFAULT_PORT := 7777
 const MAX_PLAYERS := 8
+const DEDICATED_CAPACITY := 12
 const PORT_TRIES := 10
 
 ## Puerto por defecto del host elegido (el lobby lo puede mover con --elect-port).
@@ -28,9 +29,11 @@ signal peer_joined(id: int)
 signal peer_left(id: int)
 signal connected_ok
 signal connect_failed
+signal server_lost
 
 var online := false
 var is_host := false
+var dedicated := false
 var port := DEFAULT_PORT
 ## Marca que la partida ya pasó por la elección de host (sobrevive a la recarga
 ## de escena que hace la migración).
@@ -45,6 +48,20 @@ var resume_map := ""
 
 var probe_server: ENetConnection
 var probe_port := 0
+
+
+func start_dedicated(game_port: int) -> bool:
+	var peer := ENetMultiplayerPeer.new()
+	if game_port <= 0 or peer.create_server(game_port, DEDICATED_CAPACITY, 3) != OK:
+		return false
+	dedicated = true
+	port = game_port
+	(multiplayer as SceneMultiplayer).server_relay = false
+	multiplayer.multiplayer_peer = peer
+	online = true
+	is_host = true
+	_hook()
+	return true
 
 
 func start_host(base_port := DEFAULT_PORT) -> bool:
@@ -111,6 +128,7 @@ func _on_failed() -> void:
 func _on_server_lost() -> void:
 	online = false
 	push_warning("[net] se perdió el host")
+	server_lost.emit()
 
 
 ## ¿Hay una sesión lista para mandar RPCs? Evita el error de "peer not connected"
@@ -170,6 +188,8 @@ func leave() -> void:
 	multiplayer.multiplayer_peer = null
 	online = false
 	is_host = false
+	dedicated = false
+	(multiplayer as SceneMultiplayer).server_relay = true
 
 
 # ---------------------------------------------------------------- sondeo P2P

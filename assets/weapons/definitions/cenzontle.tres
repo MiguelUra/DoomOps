@@ -1,0 +1,35 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Cenzontle"
+script = ExtResource("1")
+id = "cenzontle"
+display = "Cenzontle"
+role = "Escopeta semiautomática"
+damage = 6.5
+headshot_mult = 1.0
+range = 42.0
+pellets = 8
+close_pellet_bonus = 5.75
+rpm = 180.0
+mag = 6
+reload_time = 0.65
+semi_auto = true
+shell_reload = true
+sprint_recovery = 0.18
+spread_hip = 0.076
+spread_ads = 0.044
+ads_fov = 61.0
+ads_rate = 4.9
+ads_move_scale = 0.92
+draw_time = 0.36
+recoil_pitch = 0.042
+recoil_yaw = 0.006
+recoil_recovery = 8.6
+hip_recoil = 1.22
+recoil_pattern = PackedVector2Array(1.08, 0.28, 1.04, -0.34, 1.13, 0.16)
+view_kick = 0.96
+sound_pitch = 1.03
+shot_sound = "shotgun_shot"

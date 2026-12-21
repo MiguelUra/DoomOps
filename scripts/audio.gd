@@ -14,6 +14,9 @@ var _rng := RandomNumberGenerator.new()
 
 
 func _ready() -> void:
+	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--dedicated-manifest="):
+			return
 	_rng.seed = 90210
 
 	streams["shot"] = _gen_shot()
@@ -41,6 +44,7 @@ func _ready() -> void:
 		var wave := sin(PI * t / 0.19)
 		return _rng.randf_range(-1.0, 1.0) * wave * wave * 0.25,
 		0.19)
+	streams["suppressed_shot"] = _gen_suppressed_shot()
 
 	for i in POOL_2D:
 		var p := AudioStreamPlayer.new()
@@ -137,6 +141,15 @@ func _gen_shot_far() -> AudioStreamWAV:
 		state.lp = lerpf(state.lp, _rng.randf_range(-1.0, 1.0), 0.12)
 		return tanh((state.lp * env + sin(TAU * 90.0 * t) * env * 0.35) * 1.6)
 	return _wav(cb, 0.55)
+
+
+func _gen_suppressed_shot() -> AudioStreamWAV:
+	var state := {"noise": 0.0}
+	return _wav(func(t: float) -> float:
+		state.noise = lerpf(state.noise, _rng.randf_range(-1.0, 1.0), 0.24)
+		var body := sin(TAU * 130.0 * t) * exp(-t * 54.0) * 0.48
+		var click := sin(TAU * 860.0 * t) * exp(-t * 190.0) * 0.20
+		return tanh(body + click + state.noise * exp(-t * 75.0) * 0.50), 0.17)
 
 
 func _gen_hit() -> AudioStreamWAV:

@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "1911"
+script = ExtResource("1")
+id = "pistol"
+display = "1911"
+damage = 34.0
+headshot_mult = 1.5
+falloff_range = Vector2(9, 29)
+far_damage = 19.0
+range = 70.0
+rpm = 360.0
+mag = 7
+reload_time = 1.45
+empty_reload_extra = 0.14
+semi_auto = true
+sprint_recovery = 0.1
+spread_hip = 0.024
+spread_ads = 0.004
+ads_fov = 64.0
+ads_rate = 7.4
+ads_move_scale = 1.12
+draw_time = 0.21
+recoil_pitch = 0.027
+recoil_yaw = 0.005
+recoil_recovery = 12.0
+hip_recoil = 1.23
+recoil_pattern = PackedVector2Array(1.08, -0.18, 1, 0.2, 1.06, 0.32)
+view_kick = 0.68
+sound_pitch = 1.1
+shot_sound = "pistol_shot"

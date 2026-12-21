@@ -1,0 +1,12 @@
+{
+  "bind": "127.0.0.1",
+  "port": 8080,
+  "public_host": "juego.tudominio.com",
+  "probe_port": 7776,
+  "first_port": 7777,
+  "matches": 4,
+  "public_min": 4,
+  "game": "/opt/doomops/godot",
+  "pack": "/opt/doomops/doomops.pck",
+  "data": "/var/lib/doomops"
+}

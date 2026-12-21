@@ -1,0 +1,31 @@
+[gd_resource type="Resource" format=3 uid="uid://c6wpssfs70k2p"]
+
+[ext_resource type="Script" uid="uid://dj4fgvhwevotr" path="res://scripts/weapon_data.gd" id="1"]
+[ext_resource type="Resource" path="res://assets/weapons/definitions/smg_handling.tres" id="2"]
+
+[resource]
+resource_name = "Arista 90"
+script = ExtResource("1")
+id = "arista"
+display = "Arista 90"
+role = "Fuego sostenido"
+damage = 18.0
+headshot_mult = 1.42
+falloff_range = Vector2(14, 34)
+far_damage = 13.0
+range = 104.0
+rpm = 835.0
+mag = 48
+reload_time = 2.12
+empty_reload_extra = 0.19
+smg_handling = ExtResource("2")
+sprint_recovery = 0.13
+spread_hip = 0.022
+ads_fov = 59.0
+ads_rate = 5.6
+draw_time = 0.36
+recoil_pitch = 0.016
+recoil_yaw = 0.0037
+recoil_pattern = PackedVector2Array(0.82, -0.24, 0.97, 0.16, 1.02, 0.36, 1.09, -0.12, 1.12, -0.31)
+view_kick = 0.32
+sound_pitch = 1.25

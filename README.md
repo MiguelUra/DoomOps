@@ -4,7 +4,7 @@ Prototipo de FPS con el *gunfeel* de CoD clásico (MW2/MW3, BO1/BO2) y una esté
 híbrida 2.5D: geometría facetada y texels grandes como Doom/Quake, pero con
 iluminación, post-proceso y sprites en alta resolución — sin pixelar la pantalla.
 
-Estado: **vertical slice jugable** (dos mapas, diez armas offline,
+Estado: **vertical slice jugable** (dos mapas, once armas offline,
 soldados enemigos, loop de oleadas) + **multijugador P2P**: listen server ENet,
 sincronización a 20 Hz, combate y flujo de partida autoritativos en el host,
 lag compensation y elección de host por mejor peor RTT.
@@ -48,7 +48,7 @@ entrada**. Este comando abre la escena editable desde la raíz del proyecto.
 | Apuntar (ADS) | Clic derecho |
 | Recargar | `R` |
 | Interactuar con un objetivo de misión | `E` |
-| Cambiar de arma | `1` M4A1 · `2` MP5 · `3` 1911 · `4` escopeta · `5` AK-47 offline · `6` francotirador offline · `7` cuchillo offline · `8` Arista 90 offline · `9` Cóndor 50 offline · `0` Sierra G3 offline · `Q` anterior |
+| Cambiar de arma | `1` M4A1 · `2` MP5 · `3` 1911 · `4` escopeta · `5` AK-47 offline · `6` francotirador offline · `7` cuchillo offline · `8` Arista 90 offline · `9` Cóndor 50 offline · `0` Sierra G3 offline · `-` Cenzontle offline · `=` SVD offline · `V` Vértice offline · `Q` anterior |
 | Equipar armas de una clase | `1` principal · `2` secundaria · `3` cuchillo · `Q` anterior |
 | Preparar y lanzar granada offline | Mantén `G` para quitar el pasador y suelta para lanzar |
 | Elegir clase al morir offline | `C` |
@@ -56,21 +56,18 @@ entrada**. Este comando abre la escena editable desde la raíz del proyecto.
 | Abrir ajustes en multijugador | `Esc` (la partida sigue) |
 | Ver el marcador en duelo o multijugador | Mantener `Tab` |
 
-En **Clases**, desde el menú principal, puedes nombrar y guardar tres configuraciones. Cada una tiene un arma principal, una secundaria, un accesorio por arma y una granada por vida. El M4A1 admite punto rojo, anillo réflex o miras de hierro, además de su accesorio. En duelo y supervivencia, `C` abre el selector al morir y la elección se aplica al reaparecer. En misión, **Cambiar clase** está en la pantalla de derrota y se aplica al reintentar.
+En **Clases**, desde el menú principal, puedes nombrar y guardar tres configuraciones. En **Personalizar arma** hay una ranura de óptica y hasta dos piezas funcionales en la primaria o una en la secundaria. La M4A1 admite hierro, punto rojo, réflex y un visor de aumento bajo que ocupa un cupo funcional. La escopeta de corredera admite réflex, la 1911 tiene un réflex compacto y el SVD conserva su visor de serie. En duelo y supervivencia, `C` abre el selector al morir y la elección se aplica al reaparecer. En misión, **Cambiar clase** está en la pantalla de derrota y se aplica al reintentar.
 
-Cada arma guarda su munición al cambiar de ranura. El rifle
-(`M4A1`) pega más y llega lejos. La `MP5` dispara a 900 RPM, pega menos y está
-pensada para distancias cortas. Ambas son hitscan, con dispersión que se abre al
-moverse o saltar y se cierra al apuntar. Cada arma de fuego tiene un patrón propio de retroceso vertical y lateral.
-El impulso es más fuerte desde la cadera y la secuencia vuelve a empezar tras
-una pausa, una recarga o un cambio de arma. El HUD marca impactos y cabeza. Al desenfundar hay un
-bloqueo de 0.32 s en el que no se dispara. La M4A1 usa una mira de punto rojo y
-la MP5 usa miras de hierro con alza circular. Ambas miras forman parte del
-modelo 3D y se alinean con el centro de la cámara al apuntar.
+Cada arma guarda su munición al cambiar de ranura. Las armas de fuego son hitscan,
+con daño que baja a distancias distintas según el arma. La M4A1 está pensada
+para la media distancia y la MP5 para combates cercanos a 900 RPM. La dispersión
+se abre al moverse o saltar y se cierra al apuntar. Cada arma tiene su propio
+patrón de retroceso y tiempo de desenfundado y de recuperación al salir del sprint.
+El HUD marca los impactos y los disparos a la cabeza.
 
 Cada arma tiene su propia pose de recarga. La mano de apoyo acompaña el
-cargador y vuelve al guardamanos. La recarga en vacío añade un gesto propio
-de cada arma. Mientras dura la recarga, el arma baja de la línea de mira.
+cargador y vuelve al guardamanos. La recarga en vacío de las armas con cargador
+añade tiempo para su gesto final. Mientras dura la recarga, el arma baja de la línea de mira.
 
 La **1911** es semiautomática y usa cargadores de 7 balas. Su corredera
 se mueve al disparar y queda abierta cuando el arma está vacía. La
@@ -90,6 +87,11 @@ campo de visión y escala 3D. Los cambios se guardan al cerrar el menú.
 
 ## Modos en solitario
 
+El minimapa de combate mantiene el norte arriba y se desplaza contigo. La
+flecha blanca permanece en el centro e indica tu dirección. Los disparos
+enemigos dejan un punto rojo durante tres segundos si su posición de tiro
+queda dentro del área visible.
+
 - **Duelo por equipos · Santa Jacinta.** Juegas en Alfa con cinco bots
   aliados contra seis bots de Bravo. Gana el primero en alcanzar 50 bajas o
   el equipo que vaya por delante al terminar los 8 minutos. Las bajas de
@@ -102,10 +104,10 @@ campo de visión y escala 3D. Los cambios se guardan al cerrar el menú.
   Plaza y Calle Alta. La zona cambia cada 42 segundos. Con un solo equipo
   dentro, el equipo anota un punto por segundo. Gana el primero en llegar
   a 90 puntos o el que vaya por delante al terminar los 8 minutos.
-- **Campo de tiro.** Compara el arsenal o tus clases contra blancos de 10,
-  20 y 35 m. `C` cambia la clase, `E` cambia el accesorio del arma activa
-  y `X` limpia las marcas y los resultados. Los cambios de prueba son
-  temporales.
+- **Campo de tiro.** Compara el arsenal o tus clases contra blancos de 4,
+  10, 20 y 35 m. `C` cambia la clase, `E` abre el armero temporal,
+  `B` alterna entre el arma base y la configurada desde el mismo punto, y
+  `X` limpia las marcas y los resultados. Los cambios de prueba son temporales.
 - **Misión · Última baliza.** Elige Mercado o Calle Alta en el menú,
   restablece el repetidor de esa entrada, recupera la baliza de la Plaza
   y extráete por el norte. La baliza establece un punto de control.
@@ -321,7 +323,7 @@ Se pasan después de `--`:
 | `--zone` | Inicia Zona rotatoria en Santa Jacinta. |
 | `--range` | Abre el Campo de tiro. |
 | `--town-mission` / `--town-mission-east` | Inicia Última baliza por Mercado o Calle Alta. |
-| `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta). |
+| `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta, 11 = Cenzontle offline, 12 = SVD offline, 13 = Vértice offline). |
 | `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
 | `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
 | `--weapon-test` | Prueba automática de ranuras, munición, poses de recarga y alineación de ambas miras. |

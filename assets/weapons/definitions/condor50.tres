@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Cóndor 50"
+script = ExtResource("1")
+id = "condor"
+display = "Cóndor 50"
+damage = 51.0
+headshot_mult = 1.5
+falloff_range = Vector2(11, 35)
+far_damage = 29.0
+range = 91.0
+rpm = 250.0
+mag = 7
+reload_time = 1.79
+empty_reload_extra = 0.21
+semi_auto = true
+sprint_recovery = 0.17
+spread_hip = 0.024
+spread_ads = 0.004
+ads_fov = 60.0
+ads_rate = 5.0
+ads_move_scale = 0.96
+draw_time = 0.3
+recoil_pitch = 0.049
+recoil_yaw = 0.007
+recoil_recovery = 9.0
+hip_recoil = 1.23
+recoil_pattern = PackedVector2Array(1.22, 0.21, 0.92, -0.17, 1.14, 0.35)
+view_kick = 1.14
+sound_pitch = 0.82
+shot_sound = "pistol_shot"

@@ -4,6 +4,7 @@ extends CharacterBody3D
 ## En combate directo, mantiene distancia y se mueve lateralmente.
 
 signal died(score_value: int)
+signal fired(position: Vector3)
 
 const MapLighting := preload("res://scripts/map_lighting.gd")
 const ProcGen := preload("res://scripts/procgen.gd")
@@ -274,6 +275,7 @@ func _shoot() -> void:
 
 	_tracer(from, end)
 	Sfx.play_at("enemy_shot", from, -4.0, randf_range(0.9, 1.1))
+	fired.emit(global_position)
 
 
 func _tracer(from: Vector3, to: Vector3) -> void:

@@ -9,283 +9,91 @@ signal reload_started
 signal reload_finished
 
 const ProcGen := preload("res://scripts/procgen.gd")
+const RangeTarget := preload("res://scripts/range_target.gd")
+const Data := preload("res://scripts/weapon_data.gd")
+const PISTOL_DEFINITION := preload("res://assets/weapons/definitions/1911.tres")
+const CONDOR_DEFINITION := preload("res://assets/weapons/definitions/condor50.tres")
+const M4A1_DEFINITION := preload("res://assets/weapons/definitions/m4a1.tres")
+const AK_DEFINITION := preload("res://assets/weapons/definitions/ak47.tres")
+const MP5_DEFINITION := preload("res://assets/weapons/definitions/mp5.tres")
+const ARISTA_DEFINITION := preload("res://assets/weapons/definitions/arista90.tres")
+const SHOTGUN_DEFINITION := preload("res://assets/weapons/definitions/escopeta.tres")
+const CENZONTLE_DEFINITION := preload("res://assets/weapons/definitions/cenzontle.tres")
+const SNIPER_DEFINITION := preload("res://assets/weapons/definitions/francotirador.tres")
+const SVD_DEFINITION := preload("res://assets/weapons/definitions/svd.tres")
+const VERTICE_DEFINITION := preload("res://assets/weapons/definitions/vertice.tres")
+const SIERRA_DEFINITION := preload("res://assets/weapons/definitions/sierra_g3.tres")
+const KNIFE_DEFINITION := preload("res://assets/weapons/definitions/cuchillo.tres")
 
 ## Valores del rifle. Se mantienen como constantes porque el host valida el daño
 ## máximo posible de un disparo y no debe importarle qué arma lleva el tirador.
+const SHOTGUN_SLOT := 3
 const KNIFE_SLOT := 6
 const ARISTA_SLOT := 7
 const CONDOR_SLOT := 8
 const SIERRA_SLOT := 9
+const CENZONTLE_SLOT := 10
+const SVD_SLOT := 11
+const VERTICE_SLOT := 12
 const MELEE_CONTACT := 0.24
+const READY_EPSILON := 0.000001
 
 const DAMAGE := 26.0
 const HEADSHOT_MULT := 2.0
 const RPM := 620.0
 const MAG_SIZE := 30
 const RELOAD_TIME := 1.9
-const SPREAD_HIP := 0.020
+const SPREAD_HIP := 0.023
 const SPREAD_ADS := 0.0022
 const RANGE := 250.0
 
 
-## Estadísticas de un arma. Todo lo que diferencia una SMG de un rifle está aquí.
-class Data:
-	var id := "rifle"
-	var display := "M4A1"
-	var damage := 26.0
-	var headshot_mult := 2.0
-	var rpm := 620.0
-	var mag := 30
-	var reload_time := 1.9
-	var spread_hip := 0.020
-	var spread_ads := 0.0022
-	var ads_fov := 55.0
-	var range := 250.0
-	# Cada arma de fuego configura su propio retroceso en su ficha.
-	var recoil_pitch := 0.0
-	var recoil_yaw := 0.0
-	var recoil_pattern := PackedVector2Array()
-	var recoil_recovery := 10.0
-	var hip_recoil := 1.0
-	var view_kick := 0.0
-	## Multiplicador del sonido: la SMG suena más seca y aguda.
-	var sound_pitch := 1.0
-	var shot_sound := "shot"
-	var pellets := 1
-	var semi_auto := false
-	var shell_reload := false
-	var bolt_action := false
-	var melee := false
-
-
 static func rifle_data() -> Data:
-	var d := Data.new()
-	d.id = "rifle"
-	d.display = "M4A1"
-	d.recoil_pitch = 0.044 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.009 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 0.43 # Más alto = el modelo del arma se sacude más.
-	d.recoil_recovery = 10.0 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.38 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(1.0, -0.20), Vector2(1.04, 0.29), Vector2(1.08, 0.48),
-		Vector2(1.12, 0.36), Vector2(1.08, -0.25), Vector2(1.04, -0.37),
-	])
-	return d
+	return M4A1_DEFINITION.create_runtime_data() as Data
 
 
 ## Más cadencia y control, menos daño y alcance: obliga a acercarse.
 static func smg_data() -> Data:
-	var d := Data.new()
-	d.id = "smg"
-	d.display = "MP5"
-	d.damage = 18.0
-	d.headshot_mult = 1.8
-	d.rpm = 900.0
-	d.mag = 32
-	d.reload_time = 1.55
-	d.spread_hip = 0.027
-	d.spread_ads = 0.0045
-	d.ads_fov = 62.0
-	d.range = 120.0
-	d.recoil_pitch = 0.014 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.0048 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 0.37 # Más alto = el modelo del arma se sacude más.
-	d.sound_pitch = 1.14
-	d.recoil_recovery = 12.5 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.31 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(0.84, 0.38), Vector2(0.9, -0.53), Vector2(0.97, 0.63),
-		Vector2(1.04, -0.36), Vector2(1.06, -0.45), Vector2(1.06, 0.51),
-	])
-	return d
+	return MP5_DEFINITION.create_runtime_data() as Data
 
 
 static func pistol_data() -> Data:
-	var d := Data.new()
-	d.id = "pistol"
-	d.display = "1911"
-	d.damage = 33.0
-	d.headshot_mult = 1.5
-	d.rpm = 360.0
-	d.mag = 7
-	d.reload_time = 1.45
-	d.spread_hip = 0.024
-	d.spread_ads = 0.004
-	d.ads_fov = 64.0
-	d.range = 70.0
-	d.recoil_pitch = 0.027 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.005 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 0.76 # Más alto = el modelo del arma se sacude más.
-	d.sound_pitch = 1.10
-	d.shot_sound = "pistol_shot"
-	d.semi_auto = true
-	d.recoil_recovery = 12.0 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.23 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(1.08, -0.18), Vector2(1.0, 0.20), Vector2(1.06, 0.32),
-	])
-	return d
+	return PISTOL_DEFINITION.create_runtime_data() as Data
 
 
-static func shotgun_data() -> Data:
-	var d := Data.new()
-	d.id = "shotgun"
-	d.display = "Escopeta"
-	d.damage = 6.5
-	d.headshot_mult = 1.0
-	d.rpm = 86.0
-	d.mag = 5
-	d.reload_time = 0.58
-	d.spread_hip = 0.072
-	d.spread_ads = 0.055
-	d.ads_fov = 62.0
-	d.range = 45.0
-	d.recoil_pitch = 0.045 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.005 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 1.18 # Más alto = el modelo del arma se sacude más.
-	d.sound_pitch = 0.85
-	d.shot_sound = "shotgun_shot"
-	d.pellets = 8
-	d.semi_auto = true
-	d.shell_reload = true
-	d.recoil_recovery = 7.7 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.21 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(1.16, 0.36), Vector2(1.08, -0.42), Vector2(1.11, 0.26),
-	])
-	return d
+static func shotgun_data(close_range_bonus := false) -> Data:
+	var data := SHOTGUN_DEFINITION.create_runtime_data() as Data
+	if not close_range_bonus:
+		data.close_pellet_bonus = 0.0
+	return data
 
 
 static func ak_data() -> Data:
-	var d := Data.new()
-	d.id = "ak"
-	d.display = "AK-47"
-	d.damage = 32.0
-	d.rpm = 575.0
-	d.range = 215.0
-	d.reload_time = 2.18
-	d.spread_hip = 0.026
-	d.spread_ads = 0.0031
-	d.recoil_pitch = 0.047 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.008 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 0.78 # Más alto = el modelo del arma se sacude más.
-	d.sound_pitch = 0.84
-	d.recoil_recovery = 8.8 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.31 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(0.95, 0.13), Vector2(1.06, 0.35), Vector2(1.14, 0.56),
-		Vector2(1.19, 0.74), Vector2(1.17, -0.47), Vector2(1.14, -0.56),
-	])
-	return d
+	return AK_DEFINITION.create_runtime_data() as Data
 
 
 static func sniper_data() -> Data:
-	var d := Data.new()
-	d.id = "sniper"
-	d.display = "Francotirador"
-	d.damage = 78.0
-	d.headshot_mult = 1.75
-	d.rpm = 48.0
-	d.mag = 5
-	d.reload_time = 2.65
-	d.spread_hip = 0.055
-	d.spread_ads = 0.0008
-	d.ads_fov = 25.0
-	d.range = 420.0
-	d.recoil_pitch = 0.043 # Más alto = la puntería sube más por disparo.
-	d.recoil_yaw = 0.005 # Más alto = más desplazamiento lateral en ambos sentidos.
-	d.view_kick = 1.08 # Más alto = el modelo del arma se sacude más.
-	d.shot_sound = "sniper_shot"
-	d.semi_auto = true
-	d.bolt_action = true
-	d.recoil_recovery = 7.8 # Más alto = la cámara y el arma se estabilizan antes.
-	d.hip_recoil = 1.22 # Multiplica el retroceso de cámara desde la cadera. 1.0 aplica el mismo impulso que al apuntar.
-	# Cada Vector2 es un disparo. X escala la subida. En Y, el signo marca el lado y la magnitud cuánto se mueve.
-	d.recoil_pattern = PackedVector2Array([
-		Vector2(1.21, -0.33), Vector2(1.12, 0.28), Vector2(1.17, -0.20),
-	])
-	return d
+	return SNIPER_DEFINITION.create_runtime_data() as Data
 
 
 static func knife_data() -> Data:
-	var d := Data.new()
-	d.id = "knife"
-	d.display = "Cuchillo"
-	d.melee = true
-	d.mag = 0
-	d.damage = 100.0
-	d.rpm = 96.0
-	d.range = 1.85
-	d.semi_auto = true
-	return d
+	return KNIFE_DEFINITION.create_runtime_data() as Data
 
 
 static func arista_data() -> Data:
-	var d := smg_data()
-	d.id = "arista"
-	d.display = "Arista 90"
-	d.damage = 16.0
-	d.rpm = 835.0
-	d.mag = 48
-	d.reload_time = 2.12
-	d.range = 104.0
-	d.ads_fov = 59.0
-	d.recoil_pitch = 0.016
-	d.recoil_yaw = 0.004
-	d.view_kick = 0.34
-	d.sound_pitch = 1.25
-	d.recoil_pattern = PackedVector2Array([Vector2(0.82, -0.24), Vector2(0.97, 0.16),
-		Vector2(1.02, 0.36), Vector2(1.09, -0.12), Vector2(1.12, -0.31)])
-	return d
+	return ARISTA_DEFINITION.create_runtime_data() as Data
 
 
 static func condor_data() -> Data:
-	var d := pistol_data()
-	d.id = "condor"
-	d.display = "Cóndor 50"
-	d.damage = 48.0
-	d.rpm = 250.0
-	d.reload_time = 1.79
-	d.range = 91.0
-	d.ads_fov = 60.0
-	d.recoil_pitch = 0.049
-	d.recoil_yaw = 0.007
-	d.view_kick = 1.0
-	d.sound_pitch = 0.82
-	d.recoil_recovery = 9.0
-	d.recoil_pattern = PackedVector2Array([Vector2(1.22, 0.21), Vector2(0.92, -0.17), Vector2(1.14, 0.35)])
-	return d
+	return CONDOR_DEFINITION.create_runtime_data() as Data
 
 
 static func sierra_data() -> Data:
-	var d := rifle_data()
-	d.id = "sierra"
-	d.display = "Sierra G3"
-	d.damage = 42.0
-	d.rpm = 340.0
-	d.mag = 20
-	d.reload_time = 2.33
-	d.range = 290.0
-	d.ads_fov = 49.0
-	d.spread_ads = 0.0017
-	d.semi_auto = true
-	d.recoil_pitch = 0.033
-	d.recoil_yaw = 0.006
-	d.view_kick = 0.65
-	d.recoil_recovery = 10.5
-	d.sound_pitch = 0.91
-	d.recoil_pattern = PackedVector2Array([Vector2(1.12, -0.27), Vector2(0.96, 0.33), Vector2(1.08, -0.41)])
-	return d
+	return SIERRA_DEFINITION.create_runtime_data() as Data
 
 
 static func loadout(include_offline := true) -> Array[Data]:
-	var weapons: Array[Data] = [rifle_data(), smg_data(), pistol_data(), shotgun_data()]
+	var weapons: Array[Data] = [rifle_data(), smg_data(), pistol_data(), shotgun_data(include_offline)]
 	if include_offline:
 		weapons.append(ak_data())
 		weapons.append(sniper_data())
@@ -293,6 +101,9 @@ static func loadout(include_offline := true) -> Array[Data]:
 		weapons.append(arista_data())
 		weapons.append(condor_data())
 		weapons.append(sierra_data())
+		weapons.append(CENZONTLE_DEFINITION.create_runtime_data() as Data)
+		weapons.append(SVD_DEFINITION.create_runtime_data() as Data)
+		weapons.append(VERTICE_DEFINITION.create_runtime_data() as Data)
 	return weapons
 
 
@@ -303,13 +114,18 @@ var data: Data = rifle_data()
 var ammo := 30
 var reserve := -1  # -1 = infinita (prototipo)
 var cooldown := 0.0
+var last_shot_interval := 0.0
+var burst_left := 0
 var reloading := false
 var reload_t := 0.0
 var has_fired := false
 var recoil_step := 0
 var recoil_chain_left := 0.0
 var fire_queued := false
+var fire_was_requested := false
+var cadence_credit := 0.0
 var melee_pending := false
+var online_shot := 0
 var tracer_mesh: BoxMesh
 var tracer_mat: StandardMaterial3D
 var shots_since_tracer := 0
@@ -335,16 +151,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	var old_cycle := shot_progress()
 	recoil_chain_left = maxf(0.0, recoil_chain_left - delta)
-	cooldown = maxf(0.0, cooldown - delta)
+	var time_left := cooldown - delta
+	cooldown = time_left if time_left > READY_EPSILON else 0.0
 	if player == null or player.weapon != self:
+		fire_was_requested = false
+		cadence_credit = 0.0
 		return
-	if data.shell_reload and old_cycle < 0.52 and shot_progress() >= 0.52:
+	if data.pump_action and old_cycle < 0.52 and shot_progress() >= 0.52:
 		Sfx.play("bolt", -9.0, 0.76)
 		player.eject_case()
 	if data.bolt_action and old_cycle < 0.56 and shot_progress() >= 0.56:
 		Sfx.play("bolt", -7.0, 0.91)
 		player.eject_case()
-	var can_fire: bool = player != null and player.alive and player.switch_t <= 0.0 \
+	var can_fire: bool = player != null and player.alive and (not Net.dedicated or player.net_spawn_ready) \
+		and player.switch_t <= 0.0 \
 		and not player.grenade_busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if melee_pending:
 		if not can_fire:
@@ -352,11 +172,19 @@ func _process(delta: float) -> void:
 		elif shot_progress() >= MELEE_CONTACT:
 			melee_pending = false
 			_resolve_melee()
+	var ready_pose: bool = player.sprint_pose <= 0.0
 	if not can_fire:
 		fire_queued = false
-	elif data.semi_auto and Input.is_action_just_pressed("fire"):
+	if not can_fire or not ready_pose:
+		_interrupt_burst()
+	if can_fire and data.fires_on_press() and burst_left == 0 and Input.is_action_just_pressed("fire"):
 		fire_queued = true
-	var wants_fire := fire_queued if data.semi_auto else Input.is_action_pressed("fire")
+	var wants_fire := fire_queued or burst_left > 0 if data.fires_on_press() else Input.is_action_pressed("fire")
+	var carry_phase := fire_was_requested and not reloading
+	var phase_credit := cadence_credit if carry_phase else 0.0
+	fire_was_requested = can_fire and wants_fire and not reloading and ready_pose
+	if not fire_was_requested:
+		cadence_credit = 0.0
 
 	if reloading:
 		if can_fire and data.shell_reload and ammo > 0 and wants_fire and cooldown <= 0.0:
@@ -370,13 +198,16 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("reload") and ammo < data.mag and (not data.shell_reload or cooldown <= 0.0):
 		start_reload()
 		return
-	if wants_fire and cooldown <= 0.0:
+	if wants_fire and ready_pose and time_left <= phase_credit + READY_EPSILON:
 		fire_queued = false
 		if ammo <= 0 and not data.melee:
 			Sfx.play("empty", -8.0)
 			start_reload()
 		else:
 			_fire()
+			# El sobrante solo afecta al próximo tiro, no a la fase de la animación.
+			# Si un cuadro dura un ciclo entero, la secuencia vuelve a arrancar.
+			cadence_credit = clampf(phase_credit - time_left, 0.0, delta) if carry_phase and delta < cooldown else 0.0
 
 
 func _advance_reload(delta: float) -> void:
@@ -393,12 +224,29 @@ func _advance_reload(delta: float) -> void:
 			reload_finished.emit()
 
 
+func reload_duration() -> float:
+	if data.shell_reload:
+		return data.reload_time * (player.bonus_modifiers.first_shell if ammo == 0 and player else 1.0)
+	if ammo == 0:
+		var extra: float = player.bonus_modifiers.empty_reload_extra if player else 1.0
+		return data.reload_time + data.empty_reload_extra * extra
+	return data.reload_time * (player.bonus_modifiers.partial_reload if player else 1.0)
+
+
 func reload_progress() -> float:
-	return clampf(1.0 - reload_t / data.reload_time, 0.0, 1.0)
+	return clampf(1.0 - reload_t / reload_duration(), 0.0, 1.0)
 
 
 func shot_progress() -> float:
-	return clampf(1.0 - cooldown * data.rpm / 60.0, 0.0, 1.0) if has_fired else 1.0
+	return clampf((last_shot_interval - cooldown) * data.rpm / 60.0, 0.0, 1.0) if has_fired else 1.0
+
+
+func _interrupt_burst() -> void:
+	if burst_left > 0:
+		var gap := maxf(0.0, data.burst_recovery - (last_shot_interval - cooldown))
+		cooldown = maxf(cooldown, gap)
+		last_shot_interval = maxf(last_shot_interval, data.burst_recovery)
+		burst_left = 0
 
 
 func cancel_reload() -> void:
@@ -409,12 +257,17 @@ func cancel_reload() -> void:
 func start_reload() -> void:
 	if data.melee or reloading or ammo == data.mag or (data.shell_reload and cooldown > 0.0):
 		return
+	_interrupt_burst()
 	reloading = true
+	fire_was_requested = false
+	cadence_credit = 0.0
 	recoil_chain_left = 0.0
-	reload_t = data.reload_time
+	reload_t = reload_duration()
 	if not data.shell_reload:
 		Sfx.play("reload_out", -10.0, randf_range(0.96, 1.05))
 	reload_started.emit()
+	if Net.dedicated and player != null and player.net_spawn_ready and Net.is_ready():
+		player.get_parent().online_round.reload.rpc_id(1, player.online_life, player.slot)
 
 
 func reset() -> void:
@@ -423,7 +276,11 @@ func reset() -> void:
 	ammo = data.mag
 	shots_since_tracer = 0
 	has_fired = false
+	last_shot_interval = 0.0
+	burst_left = 0
 	fire_queued = false
+	fire_was_requested = false
+	cadence_credit = 0.0
 	reloading = false
 	reload_t = 0.0
 	cooldown = 0.0
@@ -432,44 +289,110 @@ func reset() -> void:
 
 ## Se llama al desenfundar: cancela recarga y dispara el bloqueo de `switch_t`.
 func raise() -> void:
+	_interrupt_burst()
 	recoil_chain_left = 0.0
 	melee_pending = false
 	if data.melee:
 		has_fired = false
 	cancel_reload()
 	fire_queued = false
-	if not data.semi_auto:
+	fire_was_requested = false
+	cadence_credit = 0.0
+	if not data.fires_on_press():
 		cooldown = 0.0
 		has_fired = false
 
 
 func get_spread() -> float:
-	var s: float = lerp(data.spread_hip, data.spread_ads, player.ads if player else 0.0)
+	var ads: float = player.ads if player else 0.0
 	var speed: float = Vector2(player.velocity.x, player.velocity.z).length() if player else 0.0
-	if speed > 1.5:
-		s *= 1.6
-	if player and player.is_on_floor() == false:
-		s *= 1.5
-	return s
+	return spread_for(data, ads, speed > 1.5, not Net.dedicated and player != null and not player.is_on_floor())
+
+
+static func spread_for(stats: Data, ads: float, moving: bool, airborne := false) -> float:
+	var spread := lerpf(stats.spread_hip, stats.spread_ads, ads)
+	if moving:
+		spread *= lerpf(1.6, stats.ads_movement_spread, ads)
+	return spread * 1.5 if airborne else spread
+
+
+static func can_hear_shot(space: PhysicsDirectSpaceState3D, origin: Vector3, listener: Vector3,
+		radius: float) -> bool:
+	var distance := origin.distance_squared_to(listener)
+	if distance > radius * radius:
+		return false
+	return distance <= radius * radius * 0.25 or space.intersect_ray(
+		PhysicsRayQueryParameters3D.create(origin, listener, 1)).is_empty()
+
+
+func damage_at_distance(distance: float) -> float:
+	return damage_for(data, distance)
+
+
+static func damage_for(data: Data, distance: float) -> float:
+	if not data.shell_reload:
+		if data.far_damage <= 0.0:
+			return data.damage
+		var falloff := smoothstep(data.falloff_range.x, data.falloff_range.y, distance)
+		return lerpf(data.damage, data.far_damage, falloff)
+	if data.close_pellet_bonus == 0.0:
+		return data.damage * lerpf(1.0, 0.35, smoothstep(7.0, 29.0, distance))
+	var close_transition := smoothstep(9.0, 12.0, distance)
+	var far_transition := smoothstep(12.0, 16.0, distance)
+	var close_bonus := data.close_pellet_bonus * (1.0 - 0.5 * (close_transition + far_transition))
+	return (data.damage + close_bonus) * lerpf(1.0, 0.35, smoothstep(16.0, 29.0, distance))
+
+
+func _shotgun_offsets(spread: float) -> PackedVector2Array:
+	return shot_offsets(data.pellets, spread, randi())
+
+
+static func shot_offsets(pellet_count: int, spread: float, seed_value: int) -> PackedVector2Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var offsets := PackedVector2Array()
+	var rotation := rng.randf() * TAU
+	if pellet_count == 1:
+		offsets.append(Vector2.from_angle(rotation) * sqrt(rng.randf()) * spread)
+		return offsets
+	# Los pares opuestos mantienen el centro del grupo sobre la mira.
+	for pellet in range(0, pellet_count - 1, 2):
+		var angle := rotation + PI * float(pellet) / float(pellet_count)
+		var radius := sqrt(rng.randf_range(pellet + 0.35, pellet + 1.65) / pellet_count) * spread
+		var offset := Vector2.from_angle(angle) * radius
+		offsets.append(offset)
+		offsets.append(-offset)
+	if pellet_count % 2 != 0:
+		offsets.append(Vector2.ZERO)
+	return offsets
 
 
 func _fire() -> void:
+	var game = player.get_parent()
+	var practice = game.practice
+	var practicing: bool = practice != null and practice.active
 	if data.melee:
 		if cooldown <= 0.0:
 			has_fired = true
 			cooldown = 60.0 / data.rpm
+			last_shot_interval = cooldown
 			melee_pending = true
+			if practicing:
+				practice.record_shot()
 			Sfx.play("knife_swing", -9.0)
 		return
 	if ammo <= 0 or reloading:
 		return
 	ammo -= 1
-	var practice = player.get_parent().practice
-	var practicing: bool = practice != null and practice.active
+	var starts_burst := burst_left == 0
+	burst_left = data.burst_remaining(burst_left, ammo)
+	if Net.online and not Net.dedicated:
+		game.report_weapon_fired()
 	if practicing:
 		practice.record_shot()
 	has_fired = true
-	cooldown = 60.0 / data.rpm
+	cooldown = data.shot_interval(burst_left)
+	last_shot_interval = cooldown
 	ammo_changed.emit(ammo, reserve)
 
 	var basis := camera.global_transform.basis
@@ -478,15 +401,23 @@ func _fire() -> void:
 	var spread := get_spread()
 	var origin := camera.global_position
 	var muzzle: Vector3 = player.visual_muzzle_position()
+	game.team_match.report_player_shot(origin, data.shot_hearing_distance())
 	var space := get_world_3d().direct_space_state
 	var exclude: Array[RID] = [player.get_rid()]
 	var victims := {}
 	var tracer_end := origin + aim_direction * minf(data.range, 90.0)
 	var wall_hit := {}
+	var wall_marks: Array[Dictionary] = []
+	var pattern: PackedVector2Array
+	if Net.dedicated:
+		online_shot += 1
+		pattern = shot_offsets(data.pellets, spread, online_shot)
+		game.online_round.fire.rpc_id(1, player.online_life, player.slot, aim_direction, player.ads, online_shot, starts_burst)
+	else:
+		pattern = _shotgun_offsets(spread) if data.pellets > 1 else PackedVector2Array()
 	for pellet in data.pellets:
-		var angle := randf() * TAU
-		var radius := sqrt(randf()) * spread
-		var direction := (aim_direction + basis.x * cos(angle) * radius + basis.y * sin(angle) * radius).normalized()
+		var offset := pattern[pellet] if not pattern.is_empty() else Vector2.from_angle(randf() * TAU) * sqrt(randf()) * spread
+		var direction := (aim_direction + basis.x * offset.x + basis.y * offset.y).normalized()
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(
 			origin, origin + direction * data.range, 1 | 2 | 4, exclude))
 		if pellet == 0:
@@ -496,16 +427,31 @@ func _fire() -> void:
 		if wall_hit.is_empty():
 			wall_hit = hit
 		var collider: Node3D = hit.collider
+		if data.pellets > 1 and collider is StaticBody3D and not collider is RangeTarget:
+			wall_marks.append(hit)
 		if collider.has_method("take_damage"):
-			var headshot: bool = hit.position.y > collider.global_position.y + 1.25
+			var height: float = hit.position.y - collider.global_position.y
+			var headshot := height > 1.25
 			var entry: Dictionary = victims.get(collider, {"damage": 0.0, "headshot": false, "point": hit.position})
-			var falloff := lerpf(1.0, 0.35, smoothstep(7.0, 29.0, origin.distance_to(hit.position))) if data.shell_reload else 1.0
-			entry.damage += data.damage * (data.headshot_mult if headshot else 1.0) * falloff
+			var damage := damage_at_distance(origin.distance_to(hit.position))
+			if headshot:
+				damage *= data.headshot_mult
+			elif height >= 1.05:
+				damage *= data.upper_torso_mult
+			entry.damage += damage
 			entry.headshot = entry.headshot or headshot
+			if data.pellets > 1 and collider is RangeTarget:
+				var pellet_points: Array = entry.get("pellet_points", [])
+				pellet_points.append(hit.position)
+				entry.pellet_points = pellet_points
 			victims[collider] = entry
-	_resolve_hits(victims)
+	if not Net.dedicated:
+		_resolve_hits(victims)
 	if not wall_hit.is_empty():
-		_spawn_impact(wall_hit.position, wall_hit.normal, wall_hit.collider is StaticBody3D and not practicing)
+		_spawn_impact(wall_hit.position, wall_hit.normal,
+			data.pellets == 1 and wall_hit.collider is StaticBody3D and not practicing)
+	for hit in wall_marks:
+		_add_impact_mark(hit.position, hit.normal)
 
 	if not data.shell_reload:
 		shots_since_tracer = (shots_since_tracer + 1) % 3
@@ -516,14 +462,18 @@ func _fire() -> void:
 	# Sonido del disparo: el propio es 2D (siempre igual de fuerte), y una cola
 	# 3D en la boca del arma para que se posicione en el mundo.
 	var pitch := data.sound_pitch
-	Sfx.play(data.shot_sound, -7.0, randf_range(0.95, 1.05) * pitch)
-	Sfx.play_at("shot_far", muzzle, -14.0, randf_range(0.9, 1.1) * pitch)
+	if data.suppressed:
+		Sfx.play("suppressed_shot", -10.0, randf_range(0.95, 1.05) * pitch)
+		Sfx.play_at("suppressed_shot", muzzle, -23.0, randf_range(0.9, 1.1) * pitch)
+	else:
+		Sfx.play(data.shot_sound, -7.0, randf_range(0.95, 1.05) * pitch)
+		Sfx.play_at("shot_far", muzzle, -14.0, randf_range(0.9, 1.1) * pitch)
 
 	var impulse := _next_recoil(player.ads)
 	player.add_recoil(impulse.x, impulse.y)
 	player.kick_viewmodel(data.view_kick * lerpf(1.22, 1.0, player.ads))
-	player.flash_muzzle()
-	if not data.shell_reload and not data.bolt_action:
+	player.flash_muzzle(0.16 if data.suppressed else 1.0)
+	if not data.pump_action and not data.bolt_action:
 		player.eject_case()
 
 
@@ -563,11 +513,15 @@ func _resolve_hits(victims: Dictionary) -> void:
 			accepted = team_match.damage_actor(collider, player, entry.damage, entry.point)
 		elif collider.has_method("report_player_hit"):
 			collider.report_player_hit(entry.damage, entry.point, entry.headshot, player.net_id)
+		elif collider is RangeTarget and entry.has("pellet_points"):
+			collider.take_pellet_hits(entry.damage, entry.pellet_points)
 		else:
 			collider.take_damage(entry.damage, entry.point)
 		if accepted:
 			hit_enemy = true
 			hit_head = hit_head or entry.headshot
+			if not Net.online and not collider is RangeTarget:
+				player.mark_impact(collider.global_position)
 	if best != null:
 		# ENet valida un informe por disparo. Se usa el rival con más impacto.
 		var entry: Dictionary = victims[best]
@@ -610,18 +564,11 @@ func _spawn_impact(pos: Vector3, normal: Vector3, mark_surface: bool) -> void:
 	_sparks(pos, normal)
 	if not mark_surface:
 		return
+	_add_impact_mark(pos, normal)
 
-	var up_ref := Vector3.UP if absf(normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
-	var x := up_ref.cross(normal).normalized()
-	var z := x.cross(normal).normalized()
-	var b := Basis(x, normal, z)
 
-	var mark := Sprite3D.new()
-	mark.texture = _hole_texture()
-	mark.pixel_size = 0.16 / mark.texture.get_width()
-	mark.axis = Vector3.AXIS_Y
-	mark.transform = Transform3D(b, pos + normal * 0.005)
-	mark.modulate.a = 0.95
+func _add_impact_mark(pos: Vector3, normal: Vector3) -> void:
+	var mark := _make_impact_mark(pos, normal)
 	player.get_parent().add_child(mark)
 	if impact_marks.size() >= 16:
 		impact_marks.pop_front().queue_free()
@@ -634,8 +581,35 @@ func _spawn_impact(pos: Vector3, normal: Vector3, mark_surface: bool) -> void:
 	tw.tween_callback(mark.queue_free)
 
 
+## Monta los mismos efectos delante de la cámara para el primer renderizado.
+func make_impact_preview() -> Node3D:
+	var preview := Node3D.new()
+	preview.add_child(_make_impact_mark(Vector3(-0.08, 0.0, -0.4), Vector3.BACK))
+	preview.add_child(_make_sparks(Vector3(0.08, 0.0, -0.4), Vector3.BACK))
+	return preview
+
+
+func _make_impact_mark(pos: Vector3, normal: Vector3) -> Sprite3D:
+	var up_ref := Vector3.UP if absf(normal.dot(Vector3.UP)) < 0.95 else Vector3.RIGHT
+	var x := up_ref.cross(normal).normalized()
+	var z := x.cross(normal).normalized()
+	var mark := Sprite3D.new()
+	mark.texture = _hole_texture()
+	mark.pixel_size = 0.16 / mark.texture.get_width()
+	mark.axis = Vector3.AXIS_Y
+	mark.transform = Transform3D(Basis(x, normal, z), pos + normal * 0.005)
+	mark.modulate.a = 0.95
+	return mark
+
+
 ## Chispas + polvo del impacto: barato, pero es la mitad del feedback del disparo.
 func _sparks(pos: Vector3, normal: Vector3) -> void:
+	var p := _make_sparks(pos, normal)
+	player.get_parent().add_child(p)
+	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
+
+
+func _make_sparks(pos: Vector3, normal: Vector3) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.amount = 9
 	p.one_shot = true
@@ -664,8 +638,7 @@ func _sparks(pos: Vector3, normal: Vector3) -> void:
 	p.position = pos + normal * 0.03
 	p.color = Color(1.6, 1.1, 0.45, 1.0)
 	p.emitting = true
-	player.get_parent().add_child(p)
-	get_tree().create_timer(0.45).timeout.connect(p.queue_free)
+	return p
 
 
 static var _hole_tex: Texture2D

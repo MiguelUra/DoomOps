@@ -1,8 +1,9 @@
 # Godot
 .godot/
 export.cfg
-export_presets.cfg
 *.translation
+/build/
+/online/__pycache__/
 
 # macOS
 .DS_Store

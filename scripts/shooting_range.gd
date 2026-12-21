@@ -3,13 +3,17 @@ extends Node
 
 const Target := preload("res://scripts/range_target.gd")
 const Classes := preload("res://scripts/loadout_classes.gd")
+const ArmoryPanel := preload("res://scripts/armory_panel.gd")
+const UI := preload("res://scripts/ui_style.gd")
 
 var game
 var gallery: Node3D
 var targets: Array[Target] = []
 var active := false
 var selected_class := -1
-var mods := {}
+var trials: Dictionary = {}
+var compare_layer: CanvasLayer
+var compare_panel: ArmoryPanel
 var shots := 0
 var on_target := 0
 var hit_this_shot := false
@@ -19,6 +23,8 @@ var total_damage := 0.0
 func start(main) -> void:
 	game = main
 	active = true
+	if not game.player.weapon_changed.is_connected(_on_weapon_changed):
+		game.player.weapon_changed.connect(_on_weapon_changed)
 	gallery = Node3D.new()
 	gallery.name = "Galeria"
 	game.level.add_child(gallery)
@@ -50,7 +56,8 @@ func stop() -> void:
 		gallery.queue_free()
 	gallery = null
 	targets.clear()
-	mods.clear()
+	trials.clear()
+	_close_armory(false)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,8 +69,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			selected_class = -1 if selected_class == game.classes.presets.size() - 1 else selected_class + 1
 			_equip_class()
 		KEY_E:
-			_cycle_attachment()
+			_open_armory()
+		KEY_B:
+			_compare()
 		KEY_X:
+			var trial: Dictionary = trials.get(game.player.slot, {})
+			trial.erase("a")
+			trial.erase("b")
 			clear_results()
 		_:
 			return
@@ -72,28 +84,132 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _equip_class() -> void:
 	var preset: Dictionary = {} if selected_class < 0 else game.classes.presets[selected_class]
-	mods.clear()
-	if not preset.is_empty():
-		mods[preset.primary] = preset.primary_mod
-		mods[preset.secondary] = preset.secondary_mod
-	game.player._apply_class(preset)
+	trials.clear()
+	game.player._apply_class(preset, selected_class)
 	for weapon in game.player.weapons:
 		weapon.reset()
 	clear_results()
 
 
-func _cycle_attachment() -> void:
+func _trial() -> Dictionary:
 	var player = game.player
-	if player.weapon.data.melee or player.grenade_busy():
+	if not trials.has(player.slot):
+		trials[player.slot] = {
+			"parts": player.viewmodel.mounted_parts.duplicate(),
+			"base": false,
+			"start": player.global_position,
+			"yaw": player.rotation.y,
+			"pitch": player.head.rotation.x,
+			"limit": _limit(player),
+		}
+	return trials[player.slot]
+
+
+func _limit(player: Node) -> int:
+	if player.class_slots.size() > 1:
+		return 1 if player.slot == player.class_slots[1] else 2
+	return 1 if player.slot in Classes.SECONDARY and player.slot not in Classes.PRIMARY else 2
+
+
+func _input(event: InputEvent) -> void:
+	if is_instance_valid(compare_layer) and event.is_action_pressed("pause"):
+		_close_armory()
+		get_viewport().set_input_as_handled()
+
+
+func _open_armory() -> void:
+	var player = game.player
+	if not player.alive or player.weapon.data.melee or is_instance_valid(compare_layer):
 		return
+	var trial: Dictionary = trials.get(player.slot, {})
+	compare_layer = CanvasLayer.new()
+	compare_layer.layer = 11
+	add_child(compare_layer)
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("#101915eb")
+	compare_layer.add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center := CenterContainer.new()
+	backdrop.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var surface := PanelContainer.new()
+	surface.custom_minimum_size.x = minf(625, get_viewport().get_visible_rect().size.x - 48)
+	surface.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 5, 21))
+	center.add_child(surface)
+	var rows := VBoxContainer.new()
+	surface.add_child(rows)
+	UI.text(rows, "Armero del Campo de tiro", 26, UI.TEXT, true)
+	compare_panel = ArmoryPanel.new()
+	rows.add_child(compare_panel)
+	compare_panel.configure(Classes.Weapon.loadout()[player.slot],
+		trial.get("parts", player.viewmodel.mounted_parts), _limit(player), player.bonus_modifiers)
+	var actions := HBoxContainer.new()
+	rows.add_child(actions)
+	var apply := Button.new()
+	apply.text = "Probar configuración"
+	UI.style_button(apply, true)
+	actions.add_child(apply)
+	apply.pressed.connect(_apply_draft)
+	var cancel := Button.new()
+	cancel.text = "Cancelar"
+	UI.style_button(cancel)
+	actions.add_child(cancel)
+	cancel.pressed.connect(_close_armory)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	apply.grab_focus()
+
+
+func _close_armory(capture_mouse := true) -> void:
+	if not is_instance_valid(compare_layer):
+		return
+	compare_layer.hide()
+	compare_layer.queue_free()
+	compare_layer = null
+	compare_panel = null
+	if capture_mouse:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _apply_draft() -> void:
+	var trial := _trial()
+	trial.parts = compare_panel.parts.duplicate()
+	trial.base = false
+	trial.erase("a")
+	trial.erase("b")
+	_close_armory()
+	_start_pass(trial)
+
+
+func _compare() -> void:
+	if not game.player.alive or game.player.weapon.data.melee:
+		return
+	var trial := _trial()
+	if shots > 0:
+		trial["a" if trial.base else "b"] = "%d/%d · %.0f daño" % [on_target, shots, total_damage]
+	trial.base = not trial.base
+	_start_pass(trial)
+
+
+func _start_pass(trial: Dictionary) -> void:
+	var player = game.player
 	var slot: int = player.slot
-	var next := (int(mods.get(slot, 0)) + 1) % Classes.ATTACHMENTS.size()
-	mods[slot] = next
-	var data := Classes.Weapon.loadout()[slot]
-	Classes.configure(data, next)
-	player.weapon.data = data
-	player.viewmodel.set_attachment(next)
+	var parts: Dictionary = {} if trial.base else trial.parts
+	player.apply_weapon_build(slot, Classes.Weapon.loadout()[slot], parts, trial.limit)
+	player.global_position = trial.start
+	player.rotation.y = trial.yaw
+	player.head.rotation.x = trial.pitch
+	player.velocity = Vector3.ZERO
+	player.ads = 0.0
+	player.recoil = Vector2.ZERO
+	player.recoil_pending = Vector2.ZERO
+	player._apply_recoil_rotation()
 	player.weapon.reset()
+	clear_results()
+
+
+func _on_weapon_changed(_slot: int) -> void:
+	if active:
+		clear_results()
 
 
 func record_shot() -> void:
@@ -102,7 +218,7 @@ func record_shot() -> void:
 
 
 func record_hit(amount: float) -> void:
-	if shots > 0 and not hit_this_shot and not game.player.weapon.data.melee:
+	if shots > 0 and not hit_this_shot:
 		on_target += 1
 		hit_this_shot = true
 	total_damage += amount
@@ -118,7 +234,16 @@ func clear_results() -> void:
 
 
 func status() -> String:
-	var class_name_text: String = "Arsenal original" if selected_class < 0 else game.classes.presets[selected_class].name
-	var accessory: String = Classes.ATTACHMENTS[mods.get(game.player.slot, 0)]
-	return "%s  ·  %s  ·  %d/%d tiros al blanco  ·  %.0f daño" % [
-		class_name_text, accessory, on_target, shots, total_damage]
+	var weapon_name: String = game.player.weapon.display_name()
+	var role: String = game.player.weapon.data.role
+	var trial: Dictionary = trials.get(game.player.slot, {})
+	if trial.is_empty() and not role.is_empty():
+		weapon_name += " · " + role
+	var label := "Clase equipada"
+	if not trial.is_empty():
+		label = "A · Base" if trial.base else "B · Configurada"
+		if trial.has("a") or trial.has("b"):
+			label += "  |  A %s  ·  B %s" % [trial.get("a", "—"), trial.get("b", "—")]
+	var actions := "golpes" if game.player.weapon.data.melee else "impactos"
+	return "%s  ·  %s  ·  %d/%d %s  ·  %.0f daño" % [
+		weapon_name, label, on_target, shots, actions, total_damage]

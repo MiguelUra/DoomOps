@@ -1,5 +1,6 @@
 extends Node3D
 
+const Viewmodel := preload("res://scripts/viewmodel.gd")
 const CAPACITY := 8
 const LIFETIME := 0.38
 const GRAVITY := 7.0
@@ -25,6 +26,7 @@ func _ready() -> void:
 	for index in CAPACITY:
 		var item := MeshInstance3D.new()
 		item.mesh = mesh
+		item.layers = Viewmodel.WEAPON_VISUAL_LAYER
 		item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(item)
 		item.hide()
