@@ -1,0 +1,54 @@
+Verificación del mapa
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] pueblo
+[estacion] PASS selector local y ambos modos disponibles
+[map] orbital
+[estacion] PASS Duelo desde el menú crea dos equipos de seis
+[estacion] PASS navegación horneada y minimapa integrado
+[estacion] PASS 20 apariciones navegables y despejadas
+[estacion] PASS cruce -38.0 (52.2 m, 19 puntos)
+[estacion] PASS cruce 3.7 (52.2 m, 23 puntos)
+[estacion] PASS cruce 38.0 (53.4 m, 22 puntos)
+[estacion] PASS atravesar Taller (18.0 m, 24 puntos)
+[estacion] PASS atravesar SoporteVital (17.4 m, 22 puntos)
+[estacion] PASS atravesar ControlDeVuelo (16.7 m, 20 puntos)
+[estacion] PASS atravesar Laboratorio (16.6 m, 19 puntos)
+[estacion] PASS rampa -11.5 (11.9 m, 9 puntos)
+[estacion] PASS rampa 11.5 (11.9 m, 12 puntos)
+[estacion] PASS 56 m despejados en el observatorio
+[estacion] PASS ventanal sólido en la capa 1
+[estacion] PASS acceso al objetivo Hangar por (0.0, 0.0, -1.0)
+[estacion] PASS acceso al objetivo Hangar por (0.0, 0.0, 1.0)
+[estacion] PASS acceso al objetivo Nucleo por (0.0, 0.0, -1.0)
+[estacion] PASS acceso al objetivo Nucleo por (0.0, 0.0, 1.0)
+[estacion] PASS acceso al objetivo Observatorio por (0.0, 0.0, -1.0)
+[estacion] PASS acceso al objetivo Observatorio por (0.0, 0.0, 1.0)
+[estacion] PASS la cápsula recorre la pasarela completa (altura 2.32, llegada -12.87)
+[map] pueblo
+[map] orbital
+[estacion] PASS Zona rotatoria desde el menú
+[estacion] PASS orden y regreso al primer objetivo
+[estacion] PASS Reintentar conserva la estación
+[map] pueblo
+[map] colonial
+[estacion] PASS Zona Colonial sigue disponible
+[estacion] fallos=0
+
+Duelo 6v6
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] orbital
+[round] Duelo finished=true time=195.712500000048 points=[35, 50] deaths=85 zones=[]
+
+Zona rotatoria
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] orbital
+[round] Zona finished=true time=145.129166666674 points=[0, 90] deaths=53 zones=[0, 1, 2]

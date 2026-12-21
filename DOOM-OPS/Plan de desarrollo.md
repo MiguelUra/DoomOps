@@ -1,6 +1,6 @@
 # Plan de desarrollo de DOOM//OPS
 
-**Actualizado el 27 de noviembre de 2026. Estado: prototipo jugable.** Este documento reúne la situación actual y las propuestas que se discutirán antes de desarrollar la próxima versión. Las prioridades y los criterios de aceptación requieren el visto bueno del usuario.
+**Actualizado el 28 de noviembre de 2026. Estado: prototipo jugable.** Este documento reúne la situación actual y las propuestas que se discutirán antes de desarrollar la próxima versión. Las prioridades y los criterios de aceptación requieren el visto bueno del usuario.
 
 [[DOOM-OPS/DOOM-OPS|Índice del proyecto]]
 
@@ -36,9 +36,13 @@ El servidor en el VPS, nuevas armas o mapas y una campaña más larga quedan com
 4. **Visto bueno.** El usuario aprueba, corrige o rechaza la propuesta. Hasta que apruebe, la decisión sigue pendiente. El silencio o una pregunta de seguimiento dejan la propuesta abierta.
 5. **Ejecución.** Se implementa el alcance aprobado y se muestran los resultados de las pruebas. Si hace falta cambiar el alcance, se presenta el cambio y se espera una nueva aprobación.
 
-Se completaron las rondas de Santa Jacinta en Normal. El recuento registró bots en los tres carriles y 103 reapariciones de bots sin línea de visión enemiga en el punto de aparición. En Zona rotatoria, Alfa ganó 90–0 con un piloto automatizado que aportó 35 bajas. **Siguiente propuesta pendiente de visto bueno.** Repetir Zona con un piloto de apoyo y dos semillas para determinar si Bravo disputa los objetivos cuando disminuye esa ventaja. [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta|Informe de las dos rondas]].
+Se completaron las rondas de Santa Jacinta en Normal. El recuento registró bots en los tres carriles y 103 reapariciones de bots sin línea de visión enemiga en el punto de aparición. En Zona rotatoria, Alfa ganó 90–0 con un piloto automatizado que aportó 35 bajas. A continuación se aprobó y completó la repetición con un piloto de apoyo y dos semillas. [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta|Informe de las dos rondas]].
 
-**Rendimiento en pausa.** El 27 de noviembre de 2026 el usuario decidió retomar el diagnóstico del primer impacto solo si el tirón también se reproduce en su computadora gamer.
+El diagnóstico del primer impacto quedó en pausa el 27 de noviembre y se reanudó el 28 tras el aviso del usuario en Windows.
+
+## Estado de las pruebas del 28 de noviembre
+
+Zona se repitió en Normal con dos semillas y apoyo limitado. Bravo disputó 13 de 14 activaciones y ganó una ronda. Se reanudó el diagnóstico de rendimiento en Windows y se preparan los efectos del primer disparo en la carga. El primer paquete del arsenal está implementado y verificado en Godot. El próximo contraste de esas armas es una partida humana. [[Paquete 1 del arsenal|Detalles y evidencias]].
 
 ## Referencias del proyecto
 

@@ -1,0 +1,351 @@
+Primera versión - verificación de mapa
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] pueblo
+[colonial-qa] PASS selector y botones de ambos modos
+[map] colonial
+[colonial-qa] PASS Duelo carga Zona Colonial desde el menú
+[colonial-qa] PASS 12 participantes en dos equipos de seis
+[colonial-qa] nav iteration=3 regiones=1 centro=(0.0, 0.2, 0.0)
+[colonial-qa] PASS malla precalculada y minimapa con polígonos
+[colonial-qa] PASS los tres objetivos están en superficies navegables
+[colonial-qa] PASS 20 apariciones navegables y despejadas ([])
+[colonial-qa] PASS ruta (-29.0, 0.17, -45.0) -> (28.0, 0.17, -45.0), 57.00 m/64.0, 37 nodos, fin (28.0, 0.2, -45.0)
+[colonial-qa] PASS ruta (-29.0, 0.17, 4.5) -> (28.0, 0.17, 4.5), 57.00 m/64.0, 30 nodos, fin (28.0, 0.2, 4.5)
+[colonial-qa] PASS ruta (-29.0, 0.17, 45.0) -> (28.0, 0.17, 45.0), 57.00 m/64.0, 31 nodos, fin (28.0, 0.2, 45.0)
+[colonial-qa] PASS ruta (-27.0, 0.17, -24.5) -> (-4.0, 0.17, -24.5), 23.61 m/32.0, 25 nodos, fin (-4.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, -24.5) -> (27.0, 0.17, -24.5), 23.61 m/32.0, 26 nodos, fin (27.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (-27.0, 0.17, 24.5) -> (-4.0, 0.17, 24.5), 23.61 m/32.0, 24 nodos, fin (-4.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, 24.5) -> (27.0, 0.17, 24.5), 23.61 m/32.0, 27 nodos, fin (27.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (-40.0, 0.17, -12.0) -> (-40.0, 2.18, 0.0), 12.37 m/14.0, 15 nodos, fin (-40.0, 2.3, 0.0)
+[colonial-qa] PASS ruta (-40.0, 0.17, 12.0) -> (-40.0, 2.18, 0.0), 12.37 m/14.0, 12 nodos, fin (-40.0, 2.3, 0.0)
+[colonial-qa] PASS ruta (39.45, 0.17, -12.0) -> (39.45, 2.18, 0.0), 12.35 m/14.0, 13 nodos, fin (39.45, 2.3, 0.0)
+[colonial-qa] PASS ruta (39.45, 0.17, 12.0) -> (39.45, 2.18, 0.0), 12.50 m/14.0, 13 nodos, fin (39.45, 2.3, 0.0)
+[colonial-qa] PASS línea de visión larga de 61 m en Calle de Piedra
+[colonial-qa] PASS pantallas bloquean la vista recta de salida en las 12 apariciones iniciales
+[colonial-qa] PASS cápsula de jugador atraviesa el mirador de extremo a extremo (altura 2.12, final (39.45, 0.00084, -14.18535))
+[map] pueblo
+[map] colonial
+[colonial-qa] PASS Zona rotatoria carga Zona Colonial desde el menú
+[colonial-qa] PASS objetivos rotan y vuelven al primero (["Paseo del Conde", "Plaza de los Arcos", "Calle de Piedra", "Paseo del Conde"])
+[colonial-qa] PASS reintentar conserva Zona Colonial y reinicia la rotación
+[map] pueblo
+[colonial-qa] PASS Santa Jacinta conserva su secuencia (["Mercado", "Plaza", "Calle Alta"])
+[map] range
+[colonial-qa] PASS Campo de tiro sigue mostrando el rectángulo del minimapa
+[colonial-qa] fallos=0
+
+
+
+Primera versión - Duelo 6v6
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Duelo finished=true time=185.845833333373 points=[36, 50] deaths=86 zones=[]
+
+
+
+Primera versión - Zona rotatoria
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Zona finished=true time=184.962500000039 points=[39, 90] deaths=91 zones=[0, 1, 2]
+
+
+
+Interiores y parque - verificación de mapa
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] pueblo
+[colonial-qa] PASS selector y botones de ambos modos
+[map] colonial
+[colonial-qa] PASS Duelo carga Zona Colonial desde el menú
+[colonial-qa] PASS 12 participantes en dos equipos de seis
+[colonial-qa] nav iteration=3 regiones=1 centro=(0.0, 0.2, 0.0)
+[colonial-qa] PASS malla precalculada y minimapa con polígonos
+[colonial-qa] PASS los tres objetivos están en superficies navegables
+[colonial-qa] PASS 20 apariciones navegables y despejadas ([])
+[colonial-qa] PASS ruta (-29.0, 0.17, -45.0) -> (28.0, 0.17, -45.0), 57.00 m/64.0, 37 nodos, fin (28.0, 0.2, -45.0)
+[colonial-qa] PASS ruta (-29.0, 0.17, 4.5) -> (28.0, 0.17, 4.5), 57.00 m/64.0, 31 nodos, fin (28.0, 0.2, 4.5)
+[colonial-qa] PASS ruta (-29.0, 0.17, 45.0) -> (28.0, 0.17, 45.0), 57.00 m/64.0, 31 nodos, fin (28.0, 0.2, 45.0)
+[colonial-qa] PASS ruta (-27.0, 0.17, -24.5) -> (-4.0, 0.17, -24.5), 23.63 m/32.0, 27 nodos, fin (-4.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, -24.5) -> (27.0, 0.17, -24.5), 23.00 m/32.0, 29 nodos, fin (27.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (-27.0, 0.17, 24.5) -> (-4.0, 0.17, 24.5), 23.41 m/32.0, 17 nodos, fin (-4.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, 24.5) -> (27.0, 0.17, 24.5), 26.48 m/32.0, 21 nodos, fin (27.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (-40.0, 0.17, -12.0) -> (-40.0, 2.18, 0.0), 12.37 m/14.0, 15 nodos, fin (-40.0, 2.3, 0.0)
+[colonial-qa] PASS ruta (-40.0, 0.17, 12.0) -> (-40.0, 2.18, 0.0), 12.37 m/14.0, 12 nodos, fin (-40.0, 2.3, 0.0)
+[colonial-qa] PASS ruta (31.1, 0.17, -24.0) -> (33.0, 0.17, 0.0), 24.08 m/30.0, 15 nodos, fin (33.0, 0.2, -0.0)
+[colonial-qa] PASS ruta (31.1, 0.17, 23.0) -> (33.0, 0.17, 0.0), 23.08 m/30.0, 12 nodos, fin (33.0, 0.2, -0.0)
+[colonial-qa] PASS ruta (41.85, 0.17, 6.0) -> (33.0, 0.17, 0.0), 10.69 m/15.0, 14 nodos, fin (33.0, 0.2, -0.0)
+[colonial-qa] PASS línea de visión larga de 61 m en el borde del parque
+[colonial-qa] PASS pantallas bloquean la vista recta de salida en las 12 apariciones iniciales
+[colonial-qa] PASS interior PatioYGalerias
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaDelPatio patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaDelPatio patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaDelPatio frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaDelPatio frente
+[colonial-qa] PASS ruta (-5.0, 0.17, -22.9) -> (-25.4, 0.17, -26.8), 22.20 m/32.5, 28 nodos, fin (-25.4, 0.2, -26.8)
+[colonial-qa] PASS interior SalaBarEscenario
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de BarDelSon patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de BarDelSon patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de BarDelSon frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de BarDelSon frente
+[colonial-qa] PASS ruta (-25.4, 0.17, 26.25) -> (-5.0, 0.17, 22.85), 20.68 m/32.5, 17 nodos, fin (-5.0, 0.2, 22.85)
+[colonial-qa] PASS interior NaveDeExposicion
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de MuseoDeLaCaliza patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de MuseoDeLaCaliza patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de MuseoDeLaCaliza frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de MuseoDeLaCaliza frente
+[colonial-qa] PASS ruta (5.0, 0.17, -24.5) -> (25.4, 0.17, -24.5), 20.40 m/32.5, 28 nodos, fin (25.4, 0.2, -24.5)
+[colonial-qa] PASS interior SalaComedorYCocina
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaAnil patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaAnil patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaAnil frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaAnil frente
+[colonial-qa] PASS ruta (25.4, 0.17, 27.05) -> (5.0, 0.17, 21.95), 21.89 m/32.5, 23 nodos, fin (5.0, 0.2, 21.95)
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS el muro interior de Casa Añil bloquea el cuerpo del muro y deja libre su paso
+[colonial-qa] PASS el paseo izquierdo conserva 153 nodos y sus transformaciones
+[colonial-qa] PASS la cápsula sigue atravesando la terraza izquierda (altura 2.12, final (-40.0, 0.00084, -14.1855))
+[map] pueblo
+[map] colonial
+[colonial-qa] PASS Zona rotatoria carga Zona Colonial desde el menú
+[colonial-qa] PASS objetivos rotan y vuelven al primero (["Paseo del Conde", "Plaza de los Arcos", "Parque de los Laureles", "Paseo del Conde"])
+[colonial-qa] PASS reintentar conserva Zona Colonial y reinicia la rotación
+[map] pueblo
+[colonial-qa] PASS Santa Jacinta conserva su secuencia (["Mercado", "Plaza", "Calle Alta"])
+[map] range
+[colonial-qa] PASS Campo de tiro sigue mostrando el rectángulo del minimapa
+[colonial-qa] fallos=0
+
+
+
+Interiores y parque - Duelo 6v6
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Duelo finished=true time=186.712500000041 points=[34, 50] deaths=84 zones=[]
+
+
+
+Interiores y parque - Zona rotatoria
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Zona finished=true time=113.162499999995 points=[0, 90] deaths=51 zones=[0, 1, 2]
+
+
+
+Fuente, carteles y colisiones - verificación de mapa
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] pueblo
+[colonial-qa] PASS selector y botones de ambos modos
+[map] colonial
+[colonial-qa] PASS Duelo carga Zona Colonial desde el menú
+[colonial-qa] PASS 12 participantes en dos equipos de seis
+[colonial-qa] nav iteration=3 regiones=1 centro=(0.0, 0.2, 0.0)
+[colonial-qa] PASS malla precalculada y minimapa con polígonos
+[colonial-qa] PASS los tres objetivos tienen suelo navegable dentro del área de captura
+[colonial-qa] PASS 20 apariciones navegables y despejadas ([])
+[colonial-qa] PASS ruta (-29.0, 0.17, -45.0) -> (28.0, 0.17, -45.0), 57.00 m/64.0, 37 nodos, fin (28.0, 0.2, -45.0)
+[colonial-qa] PASS ruta (-29.0, 0.17, 4.5) -> (28.0, 0.17, 4.5), 57.00 m/64.0, 29 nodos, fin (28.0, 0.2, 4.5)
+[colonial-qa] PASS ruta (-29.0, 0.17, 45.0) -> (28.0, 0.17, 45.0), 57.00 m/64.0, 31 nodos, fin (28.0, 0.2, 45.0)
+[colonial-qa] PASS ruta (-27.0, 0.17, -24.5) -> (-4.0, 0.17, -24.5), 23.63 m/32.0, 27 nodos, fin (-4.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, -24.5) -> (27.0, 0.17, -24.5), 23.00 m/32.0, 29 nodos, fin (27.0, 0.2, -24.5)
+[colonial-qa] PASS ruta (-27.0, 0.17, 24.5) -> (-4.0, 0.17, 24.5), 23.41 m/32.0, 17 nodos, fin (-4.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (4.0, 0.17, 24.5) -> (27.0, 0.17, 24.5), 26.48 m/32.0, 21 nodos, fin (27.0, 0.2, 24.5)
+[colonial-qa] PASS ruta (-40.0, 0.17, -12.0) -> (-40.0, 2.18, 0.0), 12.35 m/14.0, 9 nodos, fin (-40.0, 2.3, -0.000002)
+[colonial-qa] PASS ruta (-40.0, 0.17, 12.0) -> (-40.0, 2.18, 0.0), 12.35 m/14.0, 9 nodos, fin (-40.0, 2.3, -0.000002)
+[colonial-qa] PASS ruta (31.1, 0.17, -24.0) -> (33.0, 0.17, 0.55), 24.62 m/30.0, 15 nodos, fin (33.0, 0.2, 0.55)
+[colonial-qa] PASS ruta (31.1, 0.17, 23.0) -> (33.0, 0.17, 0.55), 22.53 m/30.0, 12 nodos, fin (33.0, 0.2, 0.55)
+[colonial-qa] PASS ruta (41.85, 0.17, 6.0) -> (40.1, 0.17, 0.55), 5.72 m/15.0, 6 nodos, fin (40.1, 0.2, 0.55)
+[colonial-qa] PASS fuente centrada en la plazoleta y la zona
+[colonial-qa] PASS la copa y su colisión se mueven con la fuente
+[colonial-qa] PASS suelo navegable alrededor de la fuente (-1.0, 0.0, 0.0)
+[colonial-qa] PASS suelo navegable alrededor de la fuente (1.0, 0.0, 0.0)
+[colonial-qa] PASS suelo navegable alrededor de la fuente (0.0, 0.0, -1.0)
+[colonial-qa] PASS suelo navegable alrededor de la fuente (0.0, 0.0, 1.0)
+[colonial-qa] PASS CartelNorte separado de los demás objetos
+[colonial-qa] PASS CartelSur separado de los demás objetos
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.04, eje -2.21, fracción 0.23)
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.04, eje 1.20, fracción 0.23)
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.04, eje 4.88, fracción 0.23)
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.74, eje -2.21, fracción 0.23)
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.74, eje 1.20, fracción 0.23)
+[colonial-qa] PASS la cápsula choca al frente de la estantería (altura 0.74, eje 4.88, fracción 0.23)
+[colonial-qa] PASS formas físicas activas del mobiliario: 152. Ausentes: []
+[colonial-qa] PASS línea de visión larga de 61 m en el borde del parque
+[colonial-qa] PASS pantallas bloquean la vista recta de salida en las 12 apariciones iniciales
+[colonial-qa] PASS interior PatioYGalerias
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaDelPatio patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaDelPatio patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaDelPatio frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaDelPatio frente
+[colonial-qa] PASS ruta (-5.0, 0.17, -22.9) -> (-25.4, 0.17, -26.8), 20.77 m/32.5, 27 nodos, fin (-25.4, 0.2, -26.8)
+[colonial-qa] PASS interior SalaBarEscenario
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de BarDelSon patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de BarDelSon patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de BarDelSon frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de BarDelSon frente
+[colonial-qa] PASS ruta (-25.4, 0.17, 26.25) -> (-5.0, 0.17, 22.85), 20.68 m/32.5, 17 nodos, fin (-5.0, 0.2, 22.85)
+[colonial-qa] PASS interior NaveDeExposicion
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de MuseoDeLaCaliza patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de MuseoDeLaCaliza patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de MuseoDeLaCaliza frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de MuseoDeLaCaliza frente
+[colonial-qa] PASS ruta (5.0, 0.17, -24.5) -> (25.4, 0.17, -24.5), 20.40 m/32.5, 28 nodos, fin (25.4, 0.2, -24.5)
+[colonial-qa] PASS interior SalaComedorYCocina
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaAnil patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaAnil patio
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS hueco abierto bajo el arco de CasaAnil frente
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS mampostería sólida arriba y en esquinas de CasaAnil frente
+[colonial-qa] PASS ruta (25.4, 0.17, 27.05) -> (5.0, 0.17, 21.95), 21.89 m/32.5, 23 nodos, fin (5.0, 0.2, 21.95)
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS la colisión del portal es consistente en ambos sentidos
+[colonial-qa] PASS el muro interior de Casa Añil bloquea el cuerpo del muro y deja libre su paso
+[colonial-qa] PASS el paseo izquierdo conserva 111 mallas y sus transformaciones
+[colonial-qa] PASS la cápsula sigue atravesando la terraza izquierda (altura 2.12, final (-40.0, 0.00084, -14.18514))
+[map] pueblo
+[map] colonial
+[colonial-qa] PASS Zona rotatoria carga Zona Colonial desde el menú
+[colonial-qa] PASS objetivos rotan y vuelven al primero (["Paseo del Conde", "Plaza de los Arcos", "Parque de los Laureles", "Paseo del Conde"])
+[colonial-qa] PASS reintentar conserva Zona Colonial y reinicia la rotación
+[map] pueblo
+[colonial-qa] PASS Santa Jacinta conserva su secuencia (["Mercado", "Plaza", "Calle Alta"])
+[map] range
+[colonial-qa] PASS Campo de tiro sigue mostrando el rectángulo del minimapa
+[colonial-qa] fallos=0
+
+
+
+Fuente, carteles y colisiones - Duelo 6v6
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Duelo finished=true time=185.179166666706 points=[35, 50] deaths=85 zones=[]
+
+
+
+Fuente, carteles y colisiones - Zona rotatoria
+
+
+
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+[map] base
+[map] colonial
+[round] Zona finished=true time=113.812499999995 points=[0, 90] deaths=49 zones=[0, 1, 2]

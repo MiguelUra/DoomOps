@@ -1,0 +1,33 @@
+# Implementación del multijugador dedicado
+
+Fecha: 4 de diciembre de 2026. Diseño de referencia en [[Salas y emparejamiento online]].
+
+## Flujo en el juego
+
+- **Privada.** Crear una sala por código, elegir Santa Jacinta o Zona Colonial y Duelo o Zona Rotatoria. El anfitrión inicia con 2 a 12 jugadores en número par. El VPS asigna equipos y ejecuta la partida.
+- **Pública.** Medir cinco ecos UDP por jugador. La cola pondera ping mediano, variación y pérdida. El margen aumenta con la espera. El mínimo por defecto es 4 y admite hasta 12. La sala vota entre dos combinaciones de mapa y modo durante 15 segundos. El servicio sortea los empates y vuelve a reunir la sala si pierde el tamaño necesario.
+- **Equipos.** La API compara particiones de igual tamaño. Separa a los dos mejores si el segundo aventaja al tercero por al menos 150 puntos. Minimiza la diferencia de puntuación total y usa la distribución de la mitad superior para desempatar. SQLite guarda la habilidad de los invitados tras una partida pública completada.
+
+## Implementación
+
+La API de salas corre en Python detrás de HTTPS. Cada asignación incluye un puerto UDP y una credencial individual. Godot arranca sin anfitrión jugador y puede admitir hasta doce clientes. El proceso decide impactos, munición, reapariciones, puntuación, objetivos y cierre. El cliente sigue enviando movimiento y el servidor limita el desplazamiento antes de retransmitirlo. El flujo dedicado ofrece el arsenal original y las armas de fuego de clase.
+
+La guía de despliegue está en online/README.md del proyecto. El paquete de servidor contiene el PCK, la API, la configuración de ejemplo y archivos para Caddy y systemd. La configuración inicial usa 7776 UDP para el sondeo y 7777–7780 UDP para partidas, con 8080 TCP en localhost para el proxy.
+
+## Armero dedicado · 13 de diciembre de 2026
+
+El armero está disponible desde Multijugador online y en la selección de clase durante la partida. El servidor dedicado valida los IDs del arma y de cada pieza, aplica los límites de la clase y replica el equipo al entrar, al reaparecer y al cambiar de arma. La clase programada entra en la siguiente vida. El equipo autorizado se monta en primera persona y se muestra en el marcador de los demás clientes. El servidor deriva del mismo equipo la munición, la recarga, la dispersión y el sonido.
+
+El servidor emite el sonido silenciado hasta 15 m en campo abierto y hasta 7,5 m detrás de una pared. Los enemigos que lo oyen pueden recibir un aviso de un segundo en el radar. Los compañeros pueden oír el disparo sin recibir ese aviso.
+
+## Paquetes locales del 13 de diciembre de 2026
+
+Los ZIP de cliente Windows y servidor se actualizaron en `build/online`. El ejecutable de cliente con su PCK pasó las 162 comprobaciones del arsenal. El PCK del servidor es idéntico al que completó el Duelo 6v6 de Santa Jacinta. El servidor conserva el ejecutable estándar de Godot 4.7.2 y el despliegue en el VPS queda pendiente.
+
+## Pruebas y pendientes
+
+- API y PCK exportado con dos clientes reales de Godot en Windows. Privada por código en Zona Colonial con Zona Rotatoria y pública con voto en Santa Jacinta con Duelo. Se comprobaron sondeo, admisión, equipos, réplica de movimiento, disparos confirmados por el servidor a través del minimapa, marcador y cierre al salir el rival.
+- Cola simulada con doce perfiles, reparto 6v6, separación de los dos mejores, vuelta a la cola tras bajas y persistencia del cálculo de habilidad en SQLite.
+- Cliente Windows exportado y ejecutado en modo headless. Prueba integrada de armas con cero fallos e inicio offline de Zona Rotatoria en Zona Colonial verificado.
+- Tres partidas 6v6 de Santa Jacinta con clientes Godot automatizados por ENet local, desde la admisión hasta el resultado del servidor. Duelo 50–40, Zona rotatoria 90–55, Duelo con PCK exportado 50–43. Se verificaron 36 resultados de cliente, las miras montadas, el visor compacto SVD, el silenciador, la capacidad de los cargadores, las recargas y el cambio de clase al reaparecer. La regresión de arsenal completó 162 comprobaciones. Informe y registros en `Documents/GameDev/Prueba-Armero-Multijugador-2026-12-13`.
+- Los soldados remotos usan los sprites 2D del multijugador. Sus piezas se ven en el marcador. El arsenal original mantiene las cuatro armas de serie y el modo dedicado admite las armas de fuego de clase. El equipo dedicado de clase comprende arma principal, secundaria y sus accesorios. Actualizar juntos el servidor dedicado y el cliente por el cambio de protocolo. Quedan por verificar la latencia de redes externas, el servicio de salas en producción y la sesión con jugadores humanos.

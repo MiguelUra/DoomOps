@@ -40,3 +40,7 @@ El [[DOOM-OPS/Plan de desarrollo|plan de desarrollo vigente]] contiene el orden 
 3. Evaluar servidor dedicado y medir consumo en el VPS cuando exista una compilación de servidor.
 
 El [[DOOM-OPS/Referencias/Plan original del proyecto|plan original]] conserva el contexto y las decisiones iniciales.
+
+## Actualización del 28 de noviembre
+
+Se completó la repetición de Zona rotatoria, se retomó el diagnóstico del primer impacto en Windows y se implementó el primer paquete de armas. Consulta [[Paquete 1 del arsenal]] para los resultados de cadencia, Campo de tiro y Zona rotatoria.
