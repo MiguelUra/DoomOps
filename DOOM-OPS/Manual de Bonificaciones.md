@@ -8,6 +8,14 @@ En **Menú principal → Clases**, elige una clase guardada. Bajo **Granada**, s
 
 El sistema está integrado en las clases locales. Las bonificaciones son independientes de los accesorios de las armas y del UAV por racha. El equipamiento compatible se valida al leer el guardado y al aplicar la clase.
 
+## Guía de lanzamiento y arco de la granada
+
+Equipa **Guía de lanzamiento** en Equipo. Mantén **G** después de la preparación para ver los puntos turquesa con borde oscuro y el rombo ámbar del primer contacto. La guía termina en la primera colisión con el escenario o cuando se agota la mecha. Al soltar **G**, la guía desaparece y la animación libera la granada.
+
+El lanzamiento local normal sale a 15 m/s y añade hasta 20° de elevación respecto a la mira. El lanzamiento corto de **H** usa el mismo arco con 7,5 m/s. Las dos granadas usan gravedad de 12 m/s² y una mecha de 1,4 s. La guía usa el mismo movimiento y radio de 0,12 m para estimar el primer contacto. La dirección y la altura del terreno cambian el alcance.
+
+[[Capturas/guia-granada-campo-de-tiro.png|Captura de la guía en Campo de tiro]] · [Consulta de movimiento con forma en Godot](https://docs.godotengine.org/en/stable/classes/class_physicsdirectspacestate3d.html#class-physicsdirectspacestate3d-method-cast-motion)
+
 ## Dónde está cada parte
 
 | Archivo | Responsabilidad |
