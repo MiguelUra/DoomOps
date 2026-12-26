@@ -2,12 +2,18 @@ extends CharacterBody3D
 
 const FRAG_LETHAL_RADIUS := 4.0
 const FRAG_RADIUS := 6.0
-const GRAVITY := 16.0
+const FUSE_TIME := 1.4
+const COLLISION_RADIUS := 0.12
+const WORLD_MASK := 1
+const THROW_SPEED := 15.0
+const THROW_LIFT := deg_to_rad(20.0)
+const MAX_THROW_PITCH := deg_to_rad(85.0)
+const ACCELERATION := Vector3.DOWN * 12.0
 
 var shooter: Node3D
 var match_state
 var kind := 0
-var fuse := 1.4
+var fuse := FUSE_TIME
 var model := MeshInstance3D.new()
 var spin := Vector3(7.0, 3.0, -5.0)
 
@@ -15,14 +21,25 @@ var spin := Vector3(7.0, 3.0, -5.0)
 func _ready() -> void:
 	add_to_group("thrown_grenades")
 	collision_layer = 0
-	collision_mask = 1
+	collision_mask = WORLD_MASK
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
-	sphere.radius = 0.12
+	sphere.radius = COLLISION_RADIUS
 	shape.shape = sphere
 	add_child(shape)
 	model.name = "GranadaEnVuelo"
 	add_child(model)
+
+
+static func launch_velocity(aim: Basis, speed: float) -> Vector3:
+	var pitch := asin(clampf(-aim.z.y, -1.0, 1.0))
+	# Eleva la salida sobre la mira y evita que un lanzamiento alto se vuelva hacia atrás.
+	var lift := minf(THROW_LIFT, MAX_THROW_PITCH - pitch)
+	return (-aim.z).rotated(aim.x.normalized(), lift) * speed
+
+
+static func flight_motion(initial_velocity: Vector3, delta: float) -> Vector3:
+	return (initial_velocity + ACCELERATION * (0.5 * delta)) * delta
 
 
 func set_visual(source: MeshInstance3D, aim_basis: Basis) -> void:
@@ -42,12 +59,13 @@ func _physics_process(delta: float) -> void:
 	if fuse <= 0.0:
 		_detonate()
 		return
-	velocity.y -= GRAVITY * delta
+	var motion := flight_motion(velocity, delta)
+	velocity += ACCELERATION * delta
 	model.position = model.position.move_toward(Vector3.ZERO, delta * 2.5)
 	model.rotate_object_local(Vector3.RIGHT, spin.x * delta)
 	model.rotate_object_local(Vector3.UP, spin.y * delta)
 	model.rotate_object_local(Vector3.FORWARD, spin.z * delta)
-	var impact := move_and_collide(velocity * delta)
+	var impact := move_and_collide(motion)
 	if impact:
 		velocity = velocity.bounce(impact.get_normal()) * 0.48
 		spin *= 0.70

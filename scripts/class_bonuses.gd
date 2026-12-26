@@ -34,7 +34,7 @@ const CATALOG := {
 	"equipment": {
 		"preparacion": ["Preparación rápida", "Prepara la granada en %s s", {"grenade_prep": 0.34}, Display.NUMBER],
 		"reserva": ["Reserva táctica", "+%s aturdidora por vida. Requiere aturdidora", {"extra_stuns": 1}, Display.NUMBER],
-		"guia": ["Guía de lanzamiento", "Muestra el arco hasta el primer contacto", {"grenade_guide": true}],
+		"guia": ["Guía de lanzamiento", "Dibuja un arco visible y marca el primer contacto", {"grenade_guide": true}],
 		"corto": ["Lanzamiento corto", "Mantén y suelta H para lanzar cerca", {"short_throw_speed": 7.5}],
 		"reten": ["Retén", "V cancela el lanzamiento antes de soltar la granada", {"cancel_throw": true}],
 		"radar": ["Radar atento", "Los contactos por disparo duran %s s", {"shot_notice": 4.0}, Display.NUMBER],

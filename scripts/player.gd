@@ -116,6 +116,10 @@ var grenade_count := 0
 
 const GRENADE_THROW_TIME := 0.34
 const GRENADE_RELEASE_FRAME := 0.12
+const GRENADE_GUIDE_STEP := 1.0 / 30.0
+const GRENADE_GUIDE_OUTLINE := Color("#142029")
+const GRENADE_GUIDE_FILL := Color("#a1fff1")
+const GRENADE_GUIDE_CONTACT := Color("#ffd46b")
 enum GrenadePhase { IDLE, PREP, HELD, THROW }
 var grenade_phase := GrenadePhase.IDLE
 var grenade_pose: Node3D
@@ -124,7 +128,9 @@ var grenade_release_requested := false
 var grenade_released := false
 var short_grenade_throw := false
 var grenade_preview: MeshInstance3D
+var grenade_preview_query: PhysicsShapeQueryParameters3D
 var grenade_preview_aim := Transform3D.IDENTITY
+var grenade_preview_wait := 0.0
 var bonus_modifiers := Classes.Bonuses.Modifiers.new()
 var applied_class_slot := -1
 var impact_mark_cooldown := 0.0
@@ -405,6 +411,7 @@ func _begin_grenade(short_throw := false) -> void:
 	grenade_anim_time = 0.0
 	grenade_release_requested = false
 	grenade_released = false
+	grenade_preview_wait = 0.0
 	short_grenade_throw = short_throw
 	viewmodel.hide()
 	viewmodel.flash.hide()
@@ -445,8 +452,6 @@ func _update_grenade(delta: float) -> void:
 				grenade_anim_time = 0.0
 				if is_instance_valid(grenade_preview):
 					grenade_preview.hide()
-			elif bonus_modifiers.grenade_guide:
-				_draw_grenade_preview()
 		GrenadePhase.THROW:
 			grenade_anim_time += delta
 			var launch := not grenade_released and grenade_anim_time >= GRENADE_RELEASE_FRAME
@@ -477,7 +482,8 @@ func _throw_grenade() -> void:
 
 
 func _grenade_velocity() -> Vector3:
-	return -camera.global_basis.z * (bonus_modifiers.short_throw_speed if short_grenade_throw else 15.0) + Vector3.UP * 2.6
+	var speed := bonus_modifiers.short_throw_speed if short_grenade_throw else Grenade.THROW_SPEED
+	return Grenade.launch_velocity(camera.global_basis, speed)
 
 
 func _draw_grenade_preview() -> void:
@@ -491,32 +497,74 @@ func _draw_grenade_preview() -> void:
 		grenade_preview.mesh = ImmediateMesh.new()
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color("#92e2d1")
+		material.vertex_color_use_as_albedo = true
+		material.vertex_color_is_srgb = true
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
 		grenade_preview.material_override = material
 		add_child(grenade_preview)
 		grenade_preview.global_transform = Transform3D.IDENTITY
+		var sphere := SphereShape3D.new()
+		sphere.radius = Grenade.COLLISION_RADIUS
+		grenade_preview_query = PhysicsShapeQueryParameters3D.new()
+		grenade_preview_query.shape = sphere
+		grenade_preview_query.collision_mask = Grenade.WORLD_MASK
 	grenade_preview_aim = aim_transform
-	grenade_preview.show()
 	var mesh := grenade_preview.mesh as ImmediateMesh
 	mesh.clear_surfaces()
-	mesh.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
-	var point := aim_transform.origin
+	var origin := aim_transform.origin
+	var point := origin
 	var travel := _grenade_velocity()
 	var space := get_world_3d().direct_space_state
-	var query := PhysicsRayQueryParameters3D.create(point, point, 1)
-	const STEP := 1.0 / 40.0
-	mesh.surface_add_vertex(point)
-	for segment in 56:
-		travel.y -= Grenade.GRAVITY * STEP
-		var next := point + travel * STEP
-		query.from = point
-		query.to = next
-		var hit := space.intersect_ray(query)
-		mesh.surface_add_vertex(hit.get("position", next))
-		if not hit.is_empty():
+	var markers := PackedVector3Array()
+	var contact := false
+	var steps := ceili(Grenade.FUSE_TIME / GRENADE_GUIDE_STEP)
+	for segment in steps:
+		var step := minf(GRENADE_GUIDE_STEP, Grenade.FUSE_TIME - segment * GRENADE_GUIDE_STEP)
+		var motion := Grenade.flight_motion(travel, step)
+		grenade_preview_query.transform = Transform3D(Basis.IDENTITY, point)
+		grenade_preview_query.motion = motion
+		var safe_fraction := space.cast_motion(grenade_preview_query)[0]
+		point += motion * safe_fraction
+		if safe_fraction < 1.0:
+			contact = true
 			break
-		point = next
+		travel += Grenade.ACCELERATION * step
+		if segment % 2 == 1 and point.distance_squared_to(origin) >= 1.0:
+			markers.append(point)
+	if markers.is_empty() and not contact:
+		grenade_preview.hide()
+		return
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var contact_screen := camera.unproject_position(point) if contact else Vector2.ZERO
+	var marker_gap := camera.get_viewport().get_visible_rect().size.y * 0.015
+	for marker in markers:
+		if contact and camera.unproject_position(marker).distance_to(contact_screen) < marker_gap:
+			continue
+		_add_grenade_guide_marker(mesh, aim_transform, marker, false)
+	if contact:
+		_add_grenade_guide_marker(mesh, aim_transform, point, true)
 	mesh.surface_end()
+	grenade_preview.show()
+
+
+func _add_grenade_guide_marker(mesh: ImmediateMesh, aim: Transform3D, point: Vector3, contact: bool) -> void:
+	# Escala con la profundidad para conservar el contraste en pantalla a distancia.
+	var depth := maxf(0.25, (aim.origin - point).dot(aim.basis.z))
+	var size := depth * (0.038 if contact else 0.018)
+	var axes := [aim.basis.y, aim.basis.x, -aim.basis.y, -aim.basis.x]
+	var fill := GRENADE_GUIDE_CONTACT if contact else GRENADE_GUIDE_FILL
+	for edge in axes.size():
+		var a: Vector3 = axes[edge] * size
+		var b: Vector3 = axes[(edge + 1) % 4] * size
+		var inner_a := point + a * 0.64
+		var inner_b := point + b * 0.64
+		mesh.surface_set_color(GRENADE_GUIDE_OUTLINE)
+		for vertex: Vector3 in [point + a, point + b, inner_b, point + a, inner_b, inner_a]:
+			mesh.surface_add_vertex(vertex)
+		mesh.surface_set_color(fill)
+		mesh.surface_add_vertex(point)
+		mesh.surface_add_vertex(inner_a)
+		mesh.surface_add_vertex(inner_b)
 
 
 func _physics_process(delta: float) -> void:
@@ -556,6 +604,11 @@ func _physics_process(delta: float) -> void:
 		velocity.y -= GRAVITY * delta
 
 	move_and_slide()
+	if captured and grenade_phase == GrenadePhase.HELD and bonus_modifiers.grenade_guide and not grenade_release_requested:
+		grenade_preview_wait -= delta
+		if grenade_preview_wait <= 0.0:
+			grenade_preview_wait = GRENADE_GUIDE_STEP
+			_draw_grenade_preview()
 	var motion := get_real_velocity()
 	_update_stamina(delta, sprinting and Vector2(motion.x, motion.z).length() > WALK_SPEED * 0.7, sprint_held)
 	_net_send(delta)
