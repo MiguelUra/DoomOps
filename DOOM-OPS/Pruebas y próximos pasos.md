@@ -2,7 +2,16 @@
 
 [[DOOM-OPS/DOOM-OPS|Índice del proyecto]]
 
-## Resultados conocidos
+## Estado revisado contra `4e10632`
+
+- Godot 4.7.2, copia limpia en macOS. `--weapon-test` dio 174 comprobaciones correctas y 0 fallos. Pasaron los seis arranques offline de Duelo y Zona rotatoria en Santa Jacinta, Zona Colonial y Estación Espacial.
+- La repetición de Zona rotatoria en Santa Jacinta ya se completó con dos semillas. Bravo disputó 13 de 14 activaciones y ganó una ronda.
+- Hay pruebas previas del dedicado con dos clientes Windows y tres partidas automatizadas 6v6 locales. Queda pendiente una sesión humana desde dos redes y medir el VPS.
+- El precalentamiento del disparo está implementado. Queda pendiente medir su efecto, la carga y tiempos de fotograma en la PC gamer.
+
+[[Diagnóstico del proyecto y prioridades|Evidencia y siguiente prueba propuesta]]
+
+## Resultados históricos
 
 | Prueba | Resultado |
 |---|---|
@@ -29,15 +38,11 @@ El primer impacto en superficie reprodujo el tirón de 312–342 ms. La prueba a
 
 ## Partidas completas en Normal
 
-Se completaron las rondas de Santa Jacinta en Normal. El recuento registró bots en los tres carriles y 103 reapariciones de bots sin línea de visión enemiga en el punto de aparición. En Zona rotatoria, Alfa ganó 90–0 con un piloto automatizado que aportó 35 bajas. **Siguiente propuesta pendiente de visto bueno.** Repetir Zona con un piloto de apoyo y dos semillas para determinar si Bravo disputa los objetivos cuando disminuye esa ventaja. [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta|Informe de las dos rondas]].
+Se completaron las rondas de Santa Jacinta en Normal. El recuento registró bots en los tres carriles y 103 reapariciones de bots sin línea de visión enemiga en el punto de aparición. En Zona rotatoria, Alfa ganó 90–0 con un piloto automatizado que aportó 35 bajas. La repetición con un piloto de apoyo y dos semillas se completó después. [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta|Informe de las dos rondas]].
 
-## Prioridades pendientes
+## Próximas pruebas
 
-El [[DOOM-OPS/Plan de desarrollo|plan de desarrollo vigente]] contiene el orden propuesto, las alternativas y el flujo de aprobación. Las tareas siguientes están pendientes de visto bueno.
-
-1. Con visto bueno, repetir Zona rotatoria en Normal con apoyo limitado del jugador y dos semillas. Medir llegada de ambos equipos a cada una de las zonas, disputas y reapariciones del jugador.
-2. Incorporar **Crear sala** y **Unirse por IP** al menú. Verificar sesiones privadas y errores de conexión antes de incorporar equipos y clases al online.
-3. Evaluar servidor dedicado y medir consumo en el VPS cuando exista una compilación de servidor.
+La prioridad propuesta es una sala privada en el VPS con dos jugadores en redes distintas. A continuación se pueden contrastar el 6v6 externo, la cola pública y el equilibrio de mapas y armas en partidas humanas, según el resultado. [[DOOM-OPS/Plan de desarrollo|Plan vigente y aprobaciones]]
 
 El [[DOOM-OPS/Referencias/Plan original del proyecto|plan original]] conserva el contexto y las decisiones iniciales.
 
