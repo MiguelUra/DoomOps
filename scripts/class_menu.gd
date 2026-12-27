@@ -10,10 +10,9 @@ const Armory := Classes.Armory
 
 const CATEGORIES := {
 	"Fusiles": ["rifle", "ak", "sierra", "vertice"],
-	"Subfusiles": ["smg"],
+	"Subfusiles": ["smg", "arista"],
 	"Escopetas": ["shotgun", "cenzontle"],
 	"Precisión": ["sniper", "svd"],
-	"Apoyo": ["arista"],
 	"Pistolas": ["pistol", "condor"],
 }
 const PART_LABELS := {"optic": "Óptica", "muzzle": "Boca", "magazine": "Cargador", "aux": "Auxiliar"}
