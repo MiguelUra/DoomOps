@@ -15,6 +15,8 @@
 
 Campo de tiro en Godot 4.7.2, macOS y Compatibility a 1152 × 648. Pasaron 15 comprobaciones visuales y funcionales con los controles G y H. La granada normal, apuntando recto, subió 1,10 m sobre la salida y recorrió 15,30 m hasta el primer contacto con el suelo. La diferencia entre la guía y el contacto fue inferior a 1 cm tanto en suelo como en muro. Se comprobó que la guía desaparece al soltar G, que el lanzamiento consume una granada y que H conserva su velocidad corta. La regresión del arsenal registró 174 aciertos y 0 fallos. [[Manual de Bonificaciones#Guía de lanzamiento y arco de la granada|Guía y captura]]
 
+La ampliación de la Guía de lanzamiento pasó 19 comprobaciones en el Campo de tiro con Godot 4.7.2. Los puntos lilas coincidieron con el recorrido de la granada tras rebotar en el suelo y al impactar en ángulo contra una pared. La separación máxima medida fue inferior a 1 cm en ambas pruebas. Se verificaron el rombo de contacto, el lanzamiento corto y la desaparición de la guía al soltar G. La prueba del arsenal dio 174 aciertos y 0 fallos. [[Manual de Bonificaciones#Guía de lanzamiento y arco de la granada|Capturas y comportamiento vigente]]
+
 ## Resultados históricos
 
 | Prueba | Resultado |

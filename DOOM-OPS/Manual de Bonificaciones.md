@@ -10,11 +10,11 @@ El sistema está integrado en las clases locales. Las bonificaciones son indepen
 
 ## Guía de lanzamiento y arco de la granada
 
-Equipa **Guía de lanzamiento** en Equipo. Mantén **G** después de la preparación para ver los puntos turquesa con borde oscuro y el rombo ámbar del primer contacto. La guía termina en la primera colisión con el escenario o cuando se agota la mecha. Al soltar **G**, la guía desaparece y la animación libera la granada.
+Equipa **Guía de lanzamiento** en Equipo. Mantén **G** después de la preparación para ver los puntos turquesa con borde oscuro y el rombo ámbar del primer contacto. Después del rombo, los puntos lilas indican hacia dónde se desvía la granada. Ese tramo termina al tocar de nuevo el escenario o al agotarse la mecha. Al soltar **G**, la guía desaparece y la animación libera la granada.
 
-El lanzamiento local normal sale a 15 m/s y añade hasta 20° de elevación respecto a la mira. El lanzamiento corto de **H** usa el mismo arco con 7,5 m/s. Las dos granadas usan gravedad de 12 m/s² y una mecha de 1,4 s. La guía usa el mismo movimiento y radio de 0,12 m para estimar el primer contacto. La dirección y la altura del terreno cambian el alcance.
+El lanzamiento local normal sale a 15 m/s y añade hasta 20° de elevación respecto a la mira. El lanzamiento corto de **H** usa el mismo arco con 7,5 m/s. Las dos granadas usan gravedad de 12 m/s² y una mecha de 1,4 s. La guía usa el mismo paso físico, radio de 0,12 m y cálculo de rebote que la granada. El primer rebote conserva el 48 % de la velocidad reflejada. La dirección y la altura del terreno cambian el alcance.
 
-[[Capturas/guia-granada-campo-de-tiro.png|Captura de la guía en Campo de tiro]] · [Consulta de movimiento con forma en Godot](https://docs.godotengine.org/en/stable/classes/class_physicsdirectspacestate3d.html#class-physicsdirectspacestate3d-method-cast-motion)
+[[Capturas/guia-rebote-suelo.png|Rebote en el suelo]] · [[Capturas/guia-rebote-pared.png|Rebote en la pared]] · [Consulta de movimiento en Godot](https://docs.godotengine.org/en/stable/classes/class_physicsbody3d.html#class-physicsbody3d-method-test-move)
 
 ## Dónde está cada parte
 
