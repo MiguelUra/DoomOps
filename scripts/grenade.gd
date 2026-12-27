@@ -9,6 +9,7 @@ const THROW_SPEED := 15.0
 const THROW_LIFT := deg_to_rad(20.0)
 const MAX_THROW_PITCH := deg_to_rad(85.0)
 const ACCELERATION := Vector3.DOWN * 12.0
+const BOUNCE_RETENTION := 0.48
 
 var shooter: Node3D
 var match_state
@@ -20,15 +21,19 @@ var spin := Vector3(7.0, 3.0, -5.0)
 
 func _ready() -> void:
 	add_to_group("thrown_grenades")
-	collision_layer = 0
-	collision_mask = WORLD_MASK
+	configure_collision(self)
+	model.name = "GranadaEnVuelo"
+	add_child(model)
+
+
+static func configure_collision(body: CharacterBody3D) -> void:
+	body.collision_layer = 0
+	body.collision_mask = WORLD_MASK
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
 	sphere.radius = COLLISION_RADIUS
 	shape.shape = sphere
-	add_child(shape)
-	model.name = "GranadaEnVuelo"
-	add_child(model)
+	body.add_child(shape)
 
 
 static func launch_velocity(aim: Basis, speed: float) -> Vector3:
@@ -40,6 +45,10 @@ static func launch_velocity(aim: Basis, speed: float) -> Vector3:
 
 static func flight_motion(initial_velocity: Vector3, delta: float) -> Vector3:
 	return (initial_velocity + ACCELERATION * (0.5 * delta)) * delta
+
+
+static func bounce_velocity(incoming: Vector3, normal: Vector3) -> Vector3:
+	return incoming.bounce(normal) * BOUNCE_RETENTION
 
 
 func set_visual(source: MeshInstance3D, aim_basis: Basis) -> void:
@@ -67,7 +76,7 @@ func _physics_process(delta: float) -> void:
 	model.rotate_object_local(Vector3.FORWARD, spin.z * delta)
 	var impact := move_and_collide(motion)
 	if impact:
-		velocity = velocity.bounce(impact.get_normal()) * 0.48
+		velocity = bounce_velocity(velocity, impact.get_normal())
 		spin *= 0.70
 
 

@@ -119,6 +119,7 @@ const GRENADE_RELEASE_FRAME := 0.12
 const GRENADE_GUIDE_STEP := 1.0 / 30.0
 const GRENADE_GUIDE_OUTLINE := Color("#142029")
 const GRENADE_GUIDE_FILL := Color("#a1fff1")
+const GRENADE_GUIDE_BOUNCE := Color("#ce9aff")
 const GRENADE_GUIDE_CONTACT := Color("#ffd46b")
 enum GrenadePhase { IDLE, PREP, HELD, THROW }
 var grenade_phase := GrenadePhase.IDLE
@@ -128,7 +129,7 @@ var grenade_release_requested := false
 var grenade_released := false
 var short_grenade_throw := false
 var grenade_preview: MeshInstance3D
-var grenade_preview_query: PhysicsShapeQueryParameters3D
+var grenade_preview_body: CharacterBody3D
 var grenade_preview_aim := Transform3D.IDENTITY
 var grenade_preview_wait := 0.0
 var bonus_modifiers := Classes.Bonuses.Modifiers.new()
@@ -503,56 +504,82 @@ func _draw_grenade_preview() -> void:
 		grenade_preview.material_override = material
 		add_child(grenade_preview)
 		grenade_preview.global_transform = Transform3D.IDENTITY
-		var sphere := SphereShape3D.new()
-		sphere.radius = Grenade.COLLISION_RADIUS
-		grenade_preview_query = PhysicsShapeQueryParameters3D.new()
-		grenade_preview_query.shape = sphere
-		grenade_preview_query.collision_mask = Grenade.WORLD_MASK
+		grenade_preview_body = CharacterBody3D.new()
+		Grenade.configure_collision(grenade_preview_body)
+		grenade_preview.add_child(grenade_preview_body)
 	grenade_preview_aim = aim_transform
 	var mesh := grenade_preview.mesh as ImmediateMesh
 	mesh.clear_surfaces()
 	var origin := aim_transform.origin
 	var point := origin
 	var travel := _grenade_velocity()
-	var space := get_world_3d().direct_space_state
 	var markers := PackedVector3Array()
-	var contact := false
-	var steps := ceili(Grenade.FUSE_TIME / GRENADE_GUIDE_STEP)
-	for segment in steps:
-		var step := minf(GRENADE_GUIDE_STEP, Grenade.FUSE_TIME - segment * GRENADE_GUIDE_STEP)
+	var bounce_markers := PackedVector3Array()
+	var first_contact := Vector3.INF
+	var collision := KinematicCollision3D.new()
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var remaining := Grenade.FUSE_TIME
+	var marker_tick := 0
+	while remaining > step:
+		remaining -= step
 		var motion := Grenade.flight_motion(travel, step)
-		grenade_preview_query.transform = Transform3D(Basis.IDENTITY, point)
-		grenade_preview_query.motion = motion
-		var safe_fraction := space.cast_motion(grenade_preview_query)[0]
-		point += motion * safe_fraction
-		if safe_fraction < 1.0:
-			contact = true
-			break
 		travel += Grenade.ACCELERATION * step
-		if segment % 2 == 1 and point.distance_squared_to(origin) >= 1.0:
+		if grenade_preview_body.test_move(Transform3D(Basis.IDENTITY, point), motion, collision):
+			point += collision.get_travel()
+			if first_contact.is_finite():
+				break
+			first_contact = point
+			travel = Grenade.bounce_velocity(travel, collision.get_normal())
+			marker_tick = 0
+			continue
+		point += motion
+		marker_tick += 1
+		if first_contact.is_finite():
+			if marker_tick * step >= GRENADE_GUIDE_STEP:
+				bounce_markers.append(point)
+				marker_tick = 0
+		elif marker_tick * step >= GRENADE_GUIDE_STEP * 2.0 and point.distance_squared_to(origin) >= 1.0:
 			markers.append(point)
+			marker_tick = 0
+	var contact := first_contact.is_finite()
+	if contact and point.distance_squared_to(first_contact) > 0.01:
+		if bounce_markers.is_empty() or point.distance_squared_to(bounce_markers[-1]) > 0.01:
+			bounce_markers.append(point)
 	if markers.is_empty() and not contact:
 		grenade_preview.hide()
 		return
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	var contact_screen := camera.unproject_position(point) if contact else Vector2.ZERO
+	var contact_screen := camera.unproject_position(first_contact) if contact else Vector2.ZERO
 	var marker_gap := camera.get_viewport().get_visible_rect().size.y * 0.015
+	var bounce_gap_squared := marker_gap * marker_gap * 0.44
+	var bounce_screen := PackedVector2Array()
+	for marker in bounce_markers:
+		if not camera.is_position_behind(marker):
+			bounce_screen.append(camera.unproject_position(marker))
+			_add_grenade_guide_marker(mesh, aim_transform, marker, GRENADE_GUIDE_BOUNCE, 0.018)
 	for marker in markers:
-		if contact and camera.unproject_position(marker).distance_to(contact_screen) < marker_gap:
+		var screen_point := camera.unproject_position(marker)
+		if contact and screen_point.distance_to(contact_screen) < marker_gap:
 			continue
-		_add_grenade_guide_marker(mesh, aim_transform, marker, false)
+		# Un punto cercano de ida podría tapar el tramo de vuelta al verlo de frente.
+		var overlaps_bounce := false
+		for bounce_point in bounce_screen:
+			if screen_point.distance_squared_to(bounce_point) < bounce_gap_squared:
+				overlaps_bounce = true
+				break
+		if not overlaps_bounce:
+			_add_grenade_guide_marker(mesh, aim_transform, marker, GRENADE_GUIDE_FILL, 0.018)
 	if contact:
-		_add_grenade_guide_marker(mesh, aim_transform, point, true)
+		_add_grenade_guide_marker(mesh, aim_transform, first_contact, GRENADE_GUIDE_CONTACT, 0.038)
 	mesh.surface_end()
 	grenade_preview.show()
 
 
-func _add_grenade_guide_marker(mesh: ImmediateMesh, aim: Transform3D, point: Vector3, contact: bool) -> void:
+func _add_grenade_guide_marker(mesh: ImmediateMesh, aim: Transform3D, point: Vector3, fill: Color, scale_factor: float) -> void:
 	# Escala con la profundidad para conservar el contraste en pantalla a distancia.
 	var depth := maxf(0.25, (aim.origin - point).dot(aim.basis.z))
-	var size := depth * (0.038 if contact else 0.018)
+	var size := depth * scale_factor
 	var axes := [aim.basis.y, aim.basis.x, -aim.basis.y, -aim.basis.x]
-	var fill := GRENADE_GUIDE_CONTACT if contact else GRENADE_GUIDE_FILL
 	for edge in axes.size():
 		var a: Vector3 = axes[edge] * size
 		var b: Vector3 = axes[(edge + 1) % 4] * size
