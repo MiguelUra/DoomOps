@@ -431,6 +431,19 @@ func _weapon_self_test() -> void:
 			and (model.arms == null or _weapon_test_support_position(model).distance_to(support_at_rest) < 0.001),
 			label + ": la pose vuelve al estado normal")
 
+	if WeaponScript.CONDOR_SLOT < p.viewmodels.size():
+		var condor = p.viewmodels[WeaponScript.CONDOR_SLOT]
+		condor.set_build({"muzzle": "compensator"})
+		var muzzle_bounds: AABB = condor.attachments["muzzle"].get_aabb()
+		var barrel_front: float = condor.body.get_aabb().position.z
+		_wt(muzzle_bounds.position.z < barrel_front - 0.05
+			and absf(muzzle_bounds.end.z - barrel_front) < 0.006
+			and condor.flash.position.z < muzzle_bounds.position.z,
+			"Cóndor 50: compensador asentado en la boca y destello al frente")
+		condor.set_build({})
+		_wt(condor.flash.position.is_equal_approx(condor.stock_flash_position),
+			"Cóndor 50: retirar el compensador restaura el destello de serie")
+
 	# presets: SMG más rápida, menos daño y alcance, recarga antes
 	var rifle = p.weapons[0].data
 	var smg = p.weapons[1].data

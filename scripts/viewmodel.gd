@@ -48,6 +48,8 @@ const HIP_POS := Vector3(0.118, -0.126, -0.55)
 const M4_HIP_POS := Vector3(0.147, -0.122, -0.515)
 const MP5_HIP_RIGHT_OFFSET := 0.0254
 const HIP_AIM_DEPTH := 3.0
+const CONDOR_BARREL_FACE := Vector3(0, 0.032, -0.297)
+const COMPENSATOR_DEPTH := 0.058
 
 const STEEL := Color("#424950")
 const EDGE := Color("#626b70")
@@ -295,7 +297,7 @@ func setup(id: String) -> void:
 	flash.shaded = false
 	flash.position = Vector3(0, 0.018, -0.605 if smg else -0.903)
 	if weapon_id == "condor":
-		flash.position = Vector3(0, 0.032, -0.303)
+		flash.position = CONDOR_BARREL_FACE + Vector3.FORWARD * 0.006
 		flash.pixel_size = 0.0018
 	elif top_mag:
 		flash.position = Vector3(0, 0.014, -0.474)
@@ -418,7 +420,11 @@ func _build_attachment(id: String) -> MeshInstance3D:
 		"compensator":
 			_begin()
 			var muzzle := flash.position + Vector3(0, 0, 0.043)
-			_box(muzzle, Vector3(0.050, 0.043, 0.058), STEEL)
+			if weapon_id == "condor":
+				# La boca del GLB se asienta 3 mm dentro de la pieza.
+				muzzle = CONDOR_BARREL_FACE + Vector3.FORWARD * (COMPENSATOR_DEPTH * 0.5 - 0.003)
+				flash.position = muzzle + Vector3.FORWARD * 0.039
+			_box(muzzle, Vector3(0.050, 0.043, COMPENSATOR_DEPTH), STEEL)
 			_round(muzzle - Vector3(0, 0, 0.030), Vector2(0.025, 0.021), 0.006, EDGE, 0.013)
 			_round(muzzle - Vector3(0, 0, 0.029), Vector2(0.013, 0.013), 0.004, DARK)
 			for vent in range(3):
@@ -430,7 +436,9 @@ func _build_attachment(id: String) -> MeshInstance3D:
 		"laser":
 			_begin()
 			var mount := Vector3(0.048, 0.015, hand_rest.z - 0.075)
-			if pistol:
+			if weapon_id == "condor":
+				mount = Vector3(0, -0.025, -0.168)
+			elif pistol:
 				mount = Vector3(0.010, -0.019, -0.132)
 			_box(mount, Vector3(0.032, 0.027, 0.065), DARK)
 			_box(mount + Vector3(0.013, 0.009, 0.01), Vector3(0.008, 0.014, 0.028), EDGE)
