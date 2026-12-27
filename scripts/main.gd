@@ -494,6 +494,12 @@ func _weapon_self_test() -> void:
 
 	p.equip(2)
 	_wt(p.weapon.data.id == "pistol" and p.weapon.ammo == 7 and p.weapon.data.semi_auto, "1911 equipa siete balas")
+	var pistol = p.weapon
+	pistol.ammo -= 1
+	pistol.fire_queued = true
+	pistol.start_reload()
+	_wt(pistol.reloading and not pistol.fire_queued, "iniciar una recarga descarta el disparo en cola")
+	pistol._advance_reload(pistol.reload_duration())
 	p.equip(3)
 	var shotgun = p.weapon
 	_wt(shotgun.data.id == "shotgun" and shotgun.ammo == 5, "escopeta equipa cinco cartuchos")

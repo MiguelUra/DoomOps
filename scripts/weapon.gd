@@ -177,21 +177,24 @@ func _process(delta: float) -> void:
 		fire_queued = false
 	if not can_fire or not ready_pose:
 		_interrupt_burst()
-	if can_fire and data.fires_on_press() and burst_left == 0 and Input.is_action_just_pressed("fire"):
-		fire_queued = true
-	var wants_fire := fire_queued or burst_left > 0 if data.fires_on_press() else Input.is_action_pressed("fire")
-	var carry_phase := fire_was_requested and not reloading
-	var phase_credit := cadence_credit if carry_phase else 0.0
-	fire_was_requested = can_fire and wants_fire and not reloading and ready_pose
-	if not fire_was_requested:
-		cadence_credit = 0.0
 
+	var fire_pressed := can_fire and Input.is_action_just_pressed("fire")
 	if reloading:
-		if can_fire and data.shell_reload and ammo > 0 and wants_fire and cooldown <= 0.0:
+		# Solo un clic nuevo puede interrumpir una recarga por cartuchos.
+		if fire_pressed and ready_pose and data.shell_reload and ammo > 0 and cooldown <= 0.0:
 			cancel_reload()
 		else:
 			_advance_reload(delta)
 			return
+
+	if fire_pressed and data.fires_on_press() and burst_left == 0:
+		fire_queued = true
+	var wants_fire := fire_queued or burst_left > 0 if data.fires_on_press() else Input.is_action_pressed("fire")
+	var carry_phase := fire_was_requested
+	var phase_credit := cadence_credit if carry_phase else 0.0
+	fire_was_requested = can_fire and wants_fire and ready_pose
+	if not fire_was_requested:
+		cadence_credit = 0.0
 
 	if not can_fire:
 		return
@@ -259,6 +262,7 @@ func start_reload() -> void:
 		return
 	_interrupt_burst()
 	reloading = true
+	fire_queued = false
 	fire_was_requested = false
 	cadence_credit = 0.0
 	recoil_chain_left = 0.0
