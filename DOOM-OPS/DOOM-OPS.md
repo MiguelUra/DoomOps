@@ -26,6 +26,7 @@ FPS original de acción rápida en Godot, con mapas 3D facetados, soldados en sp
 | [[DOOM-OPS/Arsenal y clases\|Arsenal y clases]] | Trece armas locales, fichas de balance, accesorios, granadas y equipo |
 | [[Iluminación del arsenal y los mapas]] | Renderizado de primera persona, luces por mapa y capturas de verificación |
 | [[Paquete 1 del arsenal]] | Cadencia corregida, cuatro roles y resultados del Campo de tiro |
+| [[Rediseño de interfaz y cambio de clase]] | Editor visual de armas y accesorios, guardado y próxima vida |
 | [[DOOM-OPS/Controles y combate\|Controles y combate]] | Controles, movilidad, HUD, retroceso y manos cúbicas |
 | [[DOOM-OPS/Desarrollo en Godot\|Desarrollo en Godot]] | Abrir el proyecto, editar escenas, estructura, renderizado y herramientas |
 | [[DOOM-OPS/Multijugador\|Multijugador]] | Qué funciona en red, cómo probarlo y qué queda por implementar |

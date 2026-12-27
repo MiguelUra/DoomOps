@@ -218,9 +218,11 @@ Tres partidas 6v6 de Santa Jacinta con clientes Godot automatizados por ENet loc
 
 ## Clases offline
 
+El editor vigente muestra modelos por categoría, un visor 3D giratorio y miniaturas de los accesorios compatibles. Las piezas montadas y las estadísticas se actualizan en el visor al elegirlas. [[Rediseño de interfaz y cambio de clase#Editor visual de clases|Flujo del editor y capturas]]
+
 Tres configuraciones persistentes en `user://classes.cfg`. Cada clase elige arma principal, secundaria, ópticas, hasta dos piezas funcionales en la principal y una en la secundaria, tipo de granada y hasta tres bonificaciones, una por categoría. La carga base de granadas es una por vida. Reserva táctica permite llevar dos aturdidoras. Con una clase equipada, las teclas son **1** principal, **2** secundaria y **3** cuchillo. En el arsenal original se usan las teclas de la tabla.
 
-- **Primarias:** M4A1, MP5, escopeta de corredera, AK-47, Francotirador, Arista 90, Sierra G3, Cenzontle y SVD.
+- **Primarias:** M4A1, MP5, escopeta de corredera, AK-47, Francotirador, Arista 90, Sierra G3, Cenzontle, SVD y Vértice.
 - **Secundarias:** 1911, MP5 y Cóndor 50. Una clase no puede repetir la misma arma en las dos ranuras.
 - **Compensador:** multiplica los ejes de retroceso y el impulso visual por 0,78.
 - **Láser:** multiplica la dispersión desde la cadera por 0,70.

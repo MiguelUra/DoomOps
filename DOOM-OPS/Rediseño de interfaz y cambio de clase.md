@@ -2,7 +2,19 @@
 
 Cambios del 4 de diciembre de 2026. Véase [[Controles y combate]] y [[Manual de Bonificaciones]].
 
-## Interfaz
+## Editor visual de clases
+
+Desde **Clases**, selecciona un conjunto arriba y elige **Principal** o **Secundaria**. La pestaña **Armas** filtra por fusiles, subfusiles, escopetas, precisión, apoyo y pistolas, según la ranura. Las tarjetas usan las mallas y materiales del juego. Arrastra el modelo central para girarlo y consulta daño, cadencia, capacidad y los detalles de manejo.
+
+En **Accesorios**, abre Óptica, Boca, Cargador o Auxiliar. Las tarjetas muestran la pieza y el visor central la monta al seleccionarla. Solo aparecen las piezas compatibles. Las que rebasan el límite de la clase se muestran bloqueadas hasta liberar un cupo. **Granada y bonificaciones** concentra el equipo de la clase y **Guardar y equipar** conserva los cambios. En una partida, **Cambiar clase** permite revisar el equipo y programar un conjunto para el siguiente respawn.
+
+La vista usa un estudio 3D aislado. `scripts/weapon_gallery_preview.gd` reutiliza el armado de `viewmodel.gd` para que la forma y la posición de los accesorios correspondan a la partida. Las miniaturas se renderizan al cambiar y el visor principal se actualiza al girarlo.
+
+Se verificaron 23 casos por tamaño de ventana en Godot 4.7.2 con Compatibility, a 1152 y 1024 píxeles de ancho. Pasaron los clics sobre armas y ópticas, la rotación, el filtrado, los cambios de malla y capacidad del cargador, los cupos, la persistencia y la aplicación de la clase tras reaparecer. La regresión de armas pasó 174 comprobaciones con cero fallos. Las pruebas de interfaz y reaparición fueron locales.
+
+[[Capturas/editor-clases-fusiles.png|Catálogo de fusiles]] · [[Capturas/editor-clases-opticas.png|Miniaturas de ópticas]] · [[Capturas/editor-clases-accesorios-montados.png|Accesorios montados en el modelo]]
+
+## Interfaz anterior
 
 La portada mantiene la cámara de Santa Jacinta como fondo. Los selectores de mapa y dificultad se agrupan con los modos 6v6. Las misiones y los otros modos tienen su propio grupo. La pausa separa acciones de partida y ajustes. El editor de clases tiene un panel de equipamiento junto a los selectores.
 

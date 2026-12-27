@@ -4,7 +4,7 @@ Referencia técnica del sistema de clases de DoomOps. Revisado el 4 de diciembre
 
 ## Cómo se equipan
 
-En **Menú principal → Clases**, elige una clase guardada. Bajo **Granada**, selecciona hasta una bonificación de Movilidad, una de Manejo y una de Equipo. Pulsa **Guardar y equipar**. Cada una de las tres clases guarda su propio conjunto. Las ranuras se pueden dejar vacías. La selección se aplica al entrar con la clase y al reaparecer; en el Campo de tiro se puede aplicar temporalmente al cambiar de clase con C. El Arsenal original usa los valores base.
+En **Menú principal → Clases**, elige una clase guardada. Abre **Granada y bonificaciones** y selecciona hasta una bonificación de Movilidad, una de Manejo y una de Equipo. Pulsa **Guardar y equipar**. Cada una de las tres clases guarda su propio conjunto. Las ranuras se pueden dejar vacías. La selección se aplica al entrar con la clase y al reaparecer; en el Campo de tiro se puede aplicar temporalmente al cambiar de clase con C. El Arsenal original usa los valores base.
 
 El sistema está integrado en las clases locales. Las bonificaciones son independientes de los accesorios de las armas y del UAV por racha. El equipamiento compatible se valida al leer el guardado y al aplicar la clase.
 
