@@ -20,7 +20,7 @@ Valores base del juego, antes de accesorios. El alcance es el máximo del rayo d
 | = | SVD | 64 | 220 | 10 | 2,35 | 380 | 0,052 / 0,0055 |
 | V | Vértice | 29 | 800 dentro de la ráfaga | 30 | 2,06 | 210 | 0,029 / 0,007 |
 
-La conexión directa admite las cuatro primeras. Las salas dedicadas admiten las armas de fuego de clase. Arista 90 es una compacta con cargador superior, Cóndor 50 es una pistola pesada y Sierra G3 es un rifle semiautomático. Son modelos originales del juego. La escopeta se recarga por cartucho y permite interrumpir la recarga si ya hay munición. La 1911 y la Cóndor animan la corredera. El francotirador tiene ciclo de cerrojo y mira con zoom. El cuchillo ocupa su propia ranura al usar una clase.
+La conexión directa admite las cuatro primeras. Las salas dedicadas admiten las armas de fuego de clase. Arista 90 es un subfusil con cargador superior, Cóndor 50 es una pistola pesada y Sierra G3 es un rifle semiautomático. Son modelos originales del juego. La escopeta se recarga por cartucho y permite interrumpir la recarga si ya hay munición. La 1911 y la Cóndor animan la corredera. El francotirador tiene ciclo de cerrojo y mira con zoom. El cuchillo ocupa su propia ranura al usar una clase.
 
 La escopeta lanza ocho perdigones en un grupo centrado. Al apuntar, la apertura base baja de 0,072 a 0,042. En el Campo de tiro y contra geometría estática se dibuja cada impacto válido. El daño al mismo blanco se suma y cuenta como un solo disparo.
 

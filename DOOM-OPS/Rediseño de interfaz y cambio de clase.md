@@ -4,7 +4,7 @@ Cambios del 4 de diciembre de 2026. Véase [[Controles y combate]] y [[Manual de
 
 ## Editor visual de clases
 
-Desde **Clases**, selecciona un conjunto arriba y elige **Principal** o **Secundaria**. La pestaña **Armas** filtra por fusiles, subfusiles, escopetas, precisión, apoyo y pistolas, según la ranura. Las tarjetas usan las mallas y materiales del juego. Arrastra el modelo central para girarlo y consulta daño, cadencia, capacidad y los detalles de manejo.
+Desde **Clases**, selecciona un conjunto arriba y elige **Principal** o **Secundaria**. La pestaña **Armas** filtra por fusiles, subfusiles, escopetas, precisión y pistolas, según la ranura. En la ranura principal, Subfusiles reúne la MP5 y la Arista 90. Las tarjetas usan las mallas y materiales del juego. Arrastra el modelo central para girarlo y consulta daño, cadencia, capacidad y los detalles de manejo.
 
 En **Accesorios**, abre Óptica, Boca, Cargador o Auxiliar. Las tarjetas muestran la pieza y el visor central la monta al seleccionarla. Solo aparecen las piezas compatibles. Las que rebasan el límite de la clase se muestran bloqueadas hasta liberar un cupo. **Granada y bonificaciones** concentra el equipo de la clase y **Guardar y equipar** conserva los cambios. En una partida, **Cambiar clase** permite revisar el equipo y programar un conjunto para el siguiente respawn.
 
