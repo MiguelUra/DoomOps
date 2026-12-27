@@ -23,6 +23,10 @@ El Campo de tiro reprodujo el disparo involuntario con un clic rápido antes de 
 
 Pasaron las 13 comprobaciones con entrada de disparo y recarga en Godot 4.7.2 a 1152 × 648. Se verificaron las tres reproducciones, el siguiente clic en la 1911, la ráfaga normal del Vértice, el disparo que interrumpe la recarga de una escopeta cargada, el disparo automático de la MP5 y el clic en cola entre tiros fuera de recarga. La regresión integrada del arsenal pasó 175 comprobaciones con cero fallos. [[Controles y combate#Recarga y disparo|Comportamiento de la recarga]]
 
+## Monturas de la Cóndor 50
+
+Godot 4.7.2 pasó 11 comprobaciones con renderizado en el editor y en el Campo de tiro. Se verificaron el asiento del compensador, la posición y la activación del destello, el retorno a la boca de serie, el montaje del láser, la alineación del punto rojo y la malla y capacidad del cargador ampliado. La regresión del arsenal pasó 177 comprobaciones con cero fallos. [[Arsenal y clases#Montaje de accesorios de la Cóndor 50|Monturas y capturas]]
+
 ## Resultados históricos
 
 | Prueba | Resultado |

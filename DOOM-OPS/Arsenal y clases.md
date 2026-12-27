@@ -294,6 +294,12 @@ La Cóndor 50 de primera persona adopta el acabado de acero satinado con cachas 
 
 Conserva la recarga y el balance existentes. En el Campo de tiro se comprobaron la alineación de las miras, el contacto de la mano con el cargador, el cargador ampliado, la corredera abierta tras agotar la munición con un disparo y la recarga hasta 7 balas. La suite del arsenal pasó 150 comprobaciones con cero fallos. Capturas y registros en `Documents/GameDev/Prueba-Condor-Remodelada-DoomOps`.
 
+### Montaje de accesorios de la Cóndor 50
+
+El compensador se asienta sobre la boca del modelo, con el destello en la salida del accesorio. Al retirarlo, el destello vuelve a la boca de serie. El láser queda centrado debajo del bloque delantero. El punto rojo compacto sigue la corredera y el cargador ampliado monta su malla y aumenta la capacidad de 7 a 9. El editor de clases usa las mismas monturas que la primera persona.
+
+[[Capturas/condor-compensador-editor.png|Compensador en la boca]] · [[Capturas/condor-laser-editor.png|Láser bajo el bloque delantero]]
+
 ## Balance de escopetas y SMG del 3 de diciembre de 2026
 
 La prueba de Godot comparó 224 condiciones con 500 series por condición antes y después del ajuste. Usó la cápsula del enemigo estándar, 100 de vida, puntería fija al torso y dos puntos de mira (centrado y desviado 0,18 m), con la dispersión del juego. Las escopetas se probaron desde cadera y apuntando, con y sin choke. Las SMG se probaron con el cargador estándar y el ampliado. El tiempo para abatir parte del primer disparo y supone la cadencia nominal, puntería sostenida y ausencia de reacción del blanco. Los porcentajes corresponden a esta prueba controlada.
