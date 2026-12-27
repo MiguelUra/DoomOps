@@ -17,6 +17,12 @@ Campo de tiro en Godot 4.7.2, macOS y Compatibility a 1152 × 648. Pasaron 15 co
 
 La ampliación de la Guía de lanzamiento pasó 19 comprobaciones en el Campo de tiro con Godot 4.7.2. Los puntos lilas coincidieron con el recorrido de la granada tras rebotar en el suelo y al impactar en ángulo contra una pared. La separación máxima medida fue inferior a 1 cm en ambas pruebas. Se verificaron el rombo de contacto, el lanzamiento corto y la desaparición de la guía al soltar G. La prueba del arsenal dio 174 aciertos y 0 fallos. [[Manual de Bonificaciones#Guía de lanzamiento y arco de la granada|Capturas y comportamiento vigente]]
 
+## Disparo después de la recarga
+
+El Campo de tiro reprodujo el disparo involuntario con un clic rápido antes de recargar la 1911, con clics durante la recarga del Vértice y con un clic antes de insertar el primer cartucho en una escopeta vacía. Se vació la cola de disparo al iniciar la recarga y se evitó guardar nuevos clics durante la animación.
+
+Pasaron las 13 comprobaciones con entrada de disparo y recarga en Godot 4.7.2 a 1152 × 648. Se verificaron las tres reproducciones, el siguiente clic en la 1911, la ráfaga normal del Vértice, el disparo que interrumpe la recarga de una escopeta cargada, el disparo automático de la MP5 y el clic en cola entre tiros fuera de recarga. La regresión integrada del arsenal pasó 175 comprobaciones con cero fallos. [[Controles y combate#Recarga y disparo|Comportamiento de la recarga]]
+
 ## Resultados históricos
 
 | Prueba | Resultado |

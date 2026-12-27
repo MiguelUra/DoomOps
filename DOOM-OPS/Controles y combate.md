@@ -17,6 +17,10 @@
 
 El sprint dura cerca de 5 s. La stamina comienza a recuperarse tras 0,9 s y se llena desde cero en unos 3,5 s. Tras agotarla, hay que soltar Shift y recuperar un cuarto para volver a correr. La vida regenera a partir de 3 s sin daño. El HUD indica vida, stamina, munición, recarga, impacto, impacto a la cabeza y dirección del daño. Sensibilidad, volumen, campo de visión y escala 3D se guardan en `user://game_options.cfg`.
 
+## Recarga y disparo
+
+Al iniciar una recarga se descarta cualquier clic de disparo pendiente. Los clics durante la recarga tampoco quedan guardados para el final. En las escopetas de recarga por cartuchos, un clic nuevo puede interrumpir la recarga y disparar cuando el arma está lista y ya tiene un cartucho. El fuego automático responde a si mantienes pulsado el gatillo.
+
 ## Retroceso y apuntado
 
 El disparo usa el rayo del centro de la cámara, con dispersión según arma, ADS y movimiento. Se resuelve el tiro y después se aplica el impulso de cámara. Cada arma tiene patrón vertical y lateral. El cañón sube en la animación y el arma retrocede hacia la cámara. La recuperación es más lenta entre disparos próximos, lo que permite que suba la ráfaga, y más rápida al dejarlos. Desde la cadera se aplica el multiplicador `hip_recoil`. Un movimiento de ratón contrario consume primero el retroceso visible, después mueve la orientación base.
