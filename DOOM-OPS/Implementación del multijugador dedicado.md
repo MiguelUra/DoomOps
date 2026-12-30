@@ -37,3 +37,9 @@ Los ZIP de cliente Windows y servidor se actualizaron en `build/online`. El ejec
 Se generaron `DoomOps-Cliente-Windows-52226a8.zip` y `DoomOps-Servidor-52226a8.zip` desde la misma revisión de `main`. Están en `build/online/52226a8`. El ZIP del cliente contiene el EXE y el PCK. El ZIP del servidor contiene el PCK dedicado, el coordinador Python y los ejemplos de configuración, systemd y Caddy.
 
 En Windows, el cliente exportado pasó 177 comprobaciones del arsenal y el PCK arrancó una instancia dedicada de Duelo en Santa Jacinta con Godot 4.7.2. Queda pendiente desplegar en Hostinger y jugar una privada con dos clientes desde redes distintas. Para esa primera prueba basta un proceso de partida configurado con `matches: 1`, más la API. La guía de instalación se encuentra en `online/README.md`.
+
+## VPS Windows para la prueba privada
+
+El VPS de Miguel usa Windows. El ZIP del servidor de `52226a8` se puede extraer en `C:/DoomOps` y usar con el ejecutable estándar de consola de Godot 4.7.2 para Windows. Configura Python 3.10 o posterior, la API en `127.0.0.1:8080` y un proxy HTTPS hacia ese puerto. Para una sola partida, instala el proxy en TCP 80 y 443 y permite UDP 7776 y 7777 en los firewalls de Windows y Hostinger. Conserva el acceso de administración. La API y Caddy se pueden arrancar en PowerShell para el primer intento.
+
+En una prueba nueva de Windows por localhost se comprobó la respuesta de la API, la creación de una sala privada, la entrada por código y el inicio de un Duelo en Santa Jacinta. La API lanzó el PCK del servidor y los dos clientes de Godot se conectaron por ENet. Queda pendiente probar HTTPS y UDP desde dos redes contra el VPS de Hostinger y terminar una ronda con jugadores.
