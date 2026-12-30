@@ -9,6 +9,7 @@ var goal: Label
 var objective: Label
 var objective_panel: Panel
 var digits: Array[Label] = []
+var team_names: Array[Label] = []
 var meters: Array[ProgressBar] = []
 var board: PanelContainer
 var entries: Array[Label] = []
@@ -38,7 +39,7 @@ func _ready() -> void:
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	objective_panel.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 4, 0))
 	add_child(objective_panel)
-	_place(objective_panel, Vector2(0.5, 0), Vector2(-196, 119), Vector2(392, 34))
+	_place(objective_panel, Vector2(0.5, 0), Vector2(-280, 119), Vector2(560, 42))
 	objective = Label.new()
 	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -46,8 +47,9 @@ func _ready() -> void:
 	objective.add_theme_color_override("font_color", UI.GOLD)
 	objective.add_theme_color_override("font_shadow_color", Color.BLACK)
 	objective.add_theme_constant_override("shadow_offset_y", 2)
+	objective.clip_text = true
 	add_child(objective)
-	_place(objective, Vector2(0.5, 0), Vector2(-196, 119), Vector2(392, 34))
+	_place(objective, Vector2(0.5, 0), Vector2(-270, 119), Vector2(540, 42))
 
 	board = PanelContainer.new()
 	board.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -96,7 +98,7 @@ func _score(row: HBoxContainer, team: String, tint: Color) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 1)
 	row.add_child(column)
-	_label(column, team, 14, tint)
+	team_names.append(_label(column, team, 14, tint))
 	var score := _label(column, "0", 34, UI.TEXT)
 	UI.set_display_font(score)
 	digits.append(score)
@@ -133,22 +135,39 @@ func _place(node: Control, anchor: Vector2, origin: Vector2, extent: Vector2) ->
 	node.offset_bottom = origin.y + extent.y
 
 
+func show_round(points: Array[int], remaining: float, limit: int, own_team: int,
+		objective_text: String) -> void:
+	show()
+	goal.text = "A %d" % limit
+	objective.visible = not objective_text.is_empty()
+	objective_panel.visible = objective.visible
+	objective.text = objective_text
+	for i in 2:
+		team_names[i].text = TeamMatch.TEAM_NAMES[i] + (" · TÚ" if i == own_team else "")
+		meters[i].max_value = limit
+		digits[i].text = str(points[i])
+		meters[i].value = points[i]
+	var seconds := ceili(maxf(remaining, 0.0))
+	clock.text = "%02d:%02d" % [seconds / 60, seconds % 60]
+
+
+func update_online(round_state, camera: Camera3D, show_roster: bool) -> void:
+	board.hide()
+	visible = round_state.started
+	if not visible:
+		return
+	var own_team: int = round_state.teams.get(round_state.game.player.net_id, -1)
+	var objective_text: String = round_state.zone.status(camera) if round_state.zone != null and not show_roster else ""
+	show_round(round_state.points, round_state.display_time(), round_state.score_limit(), own_team, objective_text)
+
+
 func update_match(match_state, show_roster: bool, delta: float) -> void:
 	visible = match_state != null and match_state.active
 	if not visible:
 		return
-	var limit: int = match_state.score_limit()
-	goal.text = "A %d" % limit
-	objective.visible = match_state.zone != null and not show_roster
-	objective_panel.visible = objective.visible
-	if objective.visible:
-		objective.text = match_state.zone.status(match_state.game.player.camera)
-	for i in 2:
-		meters[i].max_value = limit
-		digits[i].text = str(match_state.points[i])
-		meters[i].value = match_state.points[i]
-	var seconds: int = ceili(match_state.remaining)
-	clock.text = "%02d:%02d" % [seconds / 60, seconds % 60]
+	var objective_text: String = match_state.zone.status(match_state.game.player.camera) \
+			if match_state.zone != null and not show_roster else ""
+	show_round(match_state.points, match_state.remaining, match_state.score_limit(), 0, objective_text)
 	if show_roster and not board.visible:
 		refresh_in = 0.0
 	board.visible = show_roster

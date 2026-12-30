@@ -3,13 +3,10 @@ extends RefCounted
 const Classes := preload("res://scripts/loadout_classes.gd")
 const Weapon := Classes.Weapon
 const Armory := Classes.Armory
-const ORIGINAL := [0, 1, 2, 3]
 
 
 static func arsenal() -> Array[Weapon.Data]:
-	var data := Weapon.loadout()
-	data[Weapon.SHOTGUN_SLOT] = Weapon.shotgun_data(false)
-	return data
+	return Weapon.loadout()
 
 
 static func request(classes: Classes, base: Array[Weapon.Data]) -> Dictionary:
@@ -19,6 +16,7 @@ static func request(classes: Classes, base: Array[Weapon.Data]) -> Dictionary:
 	return {
 		"primary": base[preset.primary].id, "secondary": base[preset.secondary].id,
 		"primary_parts": preset.primary_parts, "secondary_parts": preset.secondary_parts,
+		"grenade": preset.grenade, "bonuses": preset.bonuses,
 	}
 
 
@@ -27,19 +25,22 @@ static func validate(raw: Dictionary, base: Array[Weapon.Data]) -> Dictionary:
 	var secondary := _slot(raw.get("secondary"), Classes.SECONDARY, base)
 	if primary < 0 or secondary < 0 or primary == secondary:
 		return {}
+	var grenade := int(raw.get("grenade", 0) == 1)
 	return {
 		"primary": base[primary].id, "secondary": base[secondary].id,
 		"primary_parts": Armory.validate(base[primary].id, _part_ids(raw.get("primary_parts")), 2),
 		"secondary_parts": Armory.validate(base[secondary].id, _part_ids(raw.get("secondary_parts")), 1),
+		"grenade": grenade, "bonuses": Classes.Bonuses.valid_selection(raw.get("bonuses"), grenade),
 	}
 
 
 static func slots(profile: Dictionary, base: Array[Weapon.Data]) -> Array[int]:
 	var result: Array[int] = []
 	if profile.is_empty():
-		result.assign(ORIGINAL)
+		result.assign(range(base.size()))
 	else:
-		result.assign([_slot(profile.primary, Classes.PRIMARY, base), _slot(profile.secondary, Classes.SECONDARY, base)])
+		result.assign([_slot(profile.primary, Classes.PRIMARY, base),
+			_slot(profile.secondary, Classes.SECONDARY, base), Weapon.KNIFE_SLOT])
 	return result
 
 
@@ -48,7 +49,7 @@ static func build(profile: Dictionary, base: Array[Weapon.Data]) -> Dictionary:
 	var allowed := slots(profile, base)
 	for i in allowed.size():
 		var slot := allowed[i]
-		var side := "primary" if i == 0 else "secondary"
+		var side: String = ["primary", "secondary", "knife"][mini(i, 2)]
 		resolved[slot] = Classes.resolve(base[slot], profile.get(side + "_parts", {}), 2 if i == 0 else 1)
 	return resolved
 

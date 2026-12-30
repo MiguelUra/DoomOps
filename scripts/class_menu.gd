@@ -29,7 +29,6 @@ var draft: Dictionary = {}
 var slot := -1
 var applied_slot := -1
 var editing := true
-var online_context := false
 var side := "primary"
 var page := Page.WEAPONS
 var category := ""
@@ -201,7 +200,6 @@ func open(classes: Classes, can_edit: bool, active_slot := -1, online := false) 
 	store = classes
 	editing = can_edit
 	applied_slot = active_slot
-	online_context = online
 	weapons = OnlineLoadout.arsenal() if online else Classes.Weapon.loadout()
 	title.text = "Editor de clases" if editing else "Clase para la próxima vida"
 	show()
@@ -266,7 +264,7 @@ func _refresh() -> void:
 		transition.text = "En uso · %s     |     Próxima vida · %s" % [
 			store.slot_name(applied_slot), store.slot_name(store.selected)]
 	else:
-		transition.text = "Armamento y accesorios para partidas online" if online_context else "Armas, accesorios y equipo de tus clases"
+		transition.text = "Armas, accesorios y equipo de tus clases"
 	for key: String in slot_buttons:
 		var button: Button = slot_buttons[key]
 		button.text = weapons[int(draft.get(key, 0 if key == "primary" else 2))].display
@@ -300,7 +298,7 @@ func _refresh_preview() -> void:
 			labels.append(Armory.PARTS[mounted[key]].label)
 	parts_label.text = " · ".join(labels) if not labels.is_empty() else "Configuración de serie"
 	parts_label.tooltip_text = parts_label.text
-	var bonuses := Classes.Bonuses.resolve({} if online_context else draft.get("bonuses", {}), draft.get("grenade", 0))
+	var bonuses := Classes.Bonuses.resolve(draft.get("bonuses", {}), draft.get("grenade", 0))
 	var range_detail := "Alcance máx. %.0f m" % data.range
 	if data.far_damage > 0.0:
 		range_detail = "Caída de daño %.0f–%.0f m · %.1f de daño lejano" % [
@@ -311,7 +309,6 @@ func _refresh_preview() -> void:
 
 
 func _refresh_equipment_summary() -> void:
-	equipment_summary.visible = not online_context
 	equipment_summary.text = "Cuchillo · %s" % Classes.GRENADES[draft.get("grenade", 0)]
 
 
@@ -426,9 +423,6 @@ func _choose_part(id: String) -> void:
 
 func _edit_equipment() -> void:
 	catalog_title.text = "Equipo de la clase"
-	if online_context:
-		var note := UI.text(catalog, "La granada y las bonificaciones se aplican en partidas locales.", 15, UI.MUTED)
-		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	UI.text(catalog, "Granada", 17, UI.MUTED)
 	for index in Classes.GRENADES.size():
 		_button(catalog, Classes.GRENADES[index], _choose_grenade.bind(index), draft.grenade == index)
@@ -483,8 +477,7 @@ func _bonus_detail(key: String, id: String) -> String:
 func _show_summary() -> void:
 	catalog_title.text = store.slot_name(slot)
 	if slot < 0:
-		var original := "M4A1, MP5, 1911 y escopeta de serie." if online_context else "Arsenal de serie y dispositivos de equipo."
-		_summary_line("Arsenal original", original)
+		_summary_line("Arsenal original", "Arsenal de serie y dispositivos de equipo.")
 	else:
 		for key in ["primary", "secondary"]:
 			var labels := PackedStringArray()
@@ -492,11 +485,10 @@ func _show_summary() -> void:
 			for accessory in installed.values():
 				labels.append(Armory.PARTS[accessory].label)
 			_summary_line(weapons[draft[key]].display, " · ".join(labels) if not labels.is_empty() else "De serie")
-	if not online_context:
-		_summary_line("Equipo", "Cuchillo · " + Classes.GRENADES[draft.get("grenade", 0)])
-		for key: String in draft.get("bonuses", {}):
-			var entry: Array = Classes.Bonuses.CATALOG[key][draft.bonuses[key]]
-			_summary_line(entry[0], Classes.Bonuses.description(entry))
+	_summary_line("Equipo", "Cuchillo · " + Classes.GRENADES[draft.get("grenade", 0)])
+	for key: String in draft.get("bonuses", {}):
+		var entry: Array = Classes.Bonuses.CATALOG[key][draft.bonuses[key]]
+		_summary_line(entry[0], Classes.Bonuses.description(entry))
 
 
 func _summary_line(heading: String, detail: String) -> void:

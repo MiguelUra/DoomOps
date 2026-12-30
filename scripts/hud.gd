@@ -218,7 +218,7 @@ func _ready() -> void:
 
 	hint_label = _label(root, 16, Color(0.8, 0.82, 0.85))
 	hint_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	hint_label.text = "WASD mover   ·   SHIFT correr   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   %s/Q armas   ·   ESPACIO saltar" % ("1–4" if Net.online else "1–0, -, =, V")
+	hint_label.text = "WASD mover   ·   SHIFT correr   ·   CLIC IZQ disparar   ·   CLIC DER apuntar   ·   R recargar   ·   %s/Q armas   ·   ESPACIO saltar" % ("1–4" if Net.online and not Net.dedicated else "1–0, -, =, V")
 
 	net_label = _label(root, 18, Color(0.55, 0.85, 1.0))
 	net_label.text = "ONLINE"
@@ -803,7 +803,7 @@ func _process(delta: float) -> void:
 	if w != null:
 		reload_bar.visible = player.alive and w.reloading
 		ammo_cap.text = "RECARGANDO" if reload_bar.visible else "MUNICIÓN"
-		if not Net.online and not reload_bar.visible:
+		if (not Net.online or Net.dedicated) and not reload_bar.visible:
 			var grenade_name := "FRAG" if player.grenade_kind == 0 else "ATURD."
 			var grenade_key := "G/H" if player.bonus_modifiers.short_throw_speed > 0.0 else "G"
 			ammo_cap.text = "%s · %s ×%d" % [grenade_key, grenade_name, player.grenade_count]
@@ -818,10 +818,16 @@ func _process(delta: float) -> void:
 
 	var local_team: bool = main != null and main.team_match != null and main.team_match.active
 	var tab := force_board or Input.is_action_pressed("scoreboard")
-	team_hud.update_match(main.team_match if main != null else null, tab, delta)
+	var dedicated_round: bool = Net.dedicated and main != null and main.online_round != null
+	if dedicated_round:
+		team_hud.update_online(main.online_round, player.camera, tab or main.match_over)
+	else:
+		team_hud.update_match(main.team_match if main != null else null, tab, delta)
 	wave_label.visible = not local_team and not Net.online
 	score_label.visible = not local_team and not Net.online
-	top_panel.visible = not local_team
+	top_panel.visible = not local_team and not dedicated_round
+	if dedicated_round:
+		score_line.hide()
 	if local_team:
 		interact_hint.hide()
 	elif main != null:
@@ -854,11 +860,6 @@ func _process(delta: float) -> void:
 		if net_refresh_t <= 0.0:
 			net_refresh_t = 0.25
 			_refresh_net_label()
-	if Net.dedicated:
-		score_line.text = main.online_round.banner()
-		if main.online_round.zone != null:
-			score_line.text += "  ·  " + main.online_round.zone.status(player.camera)
-
 	var show_board: bool = Net.online and (force_board
 		or Input.is_action_pressed("scoreboard")
 		or (main != null and main.match_over))
@@ -896,10 +897,11 @@ func _process(delta: float) -> void:
 	if death_sub.visible and main != null:
 		var seconds: float = main.team_match.members[0].respawn_in if local_team else main.respawn_timer
 		death_sub.text = "Reaparición en %d s" % maxi(1, ceili(seconds))
-		if not Net.online:
+		if not Net.online or Net.dedicated:
 			death_sub.text += "   ·   C Cambiar clase"
-			if main.classes.selected != player.applied_class_slot:
-				death_sub.text += "   ·   Próxima clase: " + main.classes.slot_name(main.classes.selected)
+			var next_class: int = main.online_round.selected_next if dedicated_round else main.classes.selected
+			if next_class != player.applied_class_slot:
+				death_sub.text += "   ·   Próxima clase: " + main.classes.slot_name(next_class)
 
 	if hint_t > 0.0:
 		hint_t -= delta

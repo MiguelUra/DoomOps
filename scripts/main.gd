@@ -97,6 +97,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	for arg in args:
 		if arg.begins_with("--dedicated-manifest="):
+			Engine.max_fps = Engine.physics_ticks_per_second
 			_setup_online_round()
 			if not online_round.boot(arg.trim_prefix("--dedicated-manifest=")):
 				push_error("No se pudo iniciar el servidor dedicado.")

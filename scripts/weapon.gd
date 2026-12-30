@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 		player.eject_case()
 	var can_fire: bool = player != null and player.alive and (not Net.dedicated or player.net_spawn_ready) \
 		and player.switch_t <= 0.0 \
-		and not player.grenade_busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+		and player.stun_time <= 0.0 and not player.grenade_busy() and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	if melee_pending:
 		if not can_fire:
 			melee_pending = false
@@ -228,12 +228,16 @@ func _advance_reload(delta: float) -> void:
 
 
 func reload_duration() -> float:
-	if data.shell_reload:
-		return data.reload_time * (player.bonus_modifiers.first_shell if ammo == 0 and player else 1.0)
-	if ammo == 0:
-		var extra: float = player.bonus_modifiers.empty_reload_extra if player else 1.0
-		return data.reload_time + data.empty_reload_extra * extra
-	return data.reload_time * (player.bonus_modifiers.partial_reload if player else 1.0)
+	return reload_seconds(data, ammo, player.bonus_modifiers if player else null)
+
+
+static func reload_seconds(stats: Data, count: int, modifiers) -> float:
+	if stats.shell_reload:
+		return stats.reload_time * (modifiers.first_shell if count == 0 and modifiers else 1.0)
+	if count == 0:
+		var extra: float = modifiers.empty_reload_extra if modifiers else 1.0
+		return stats.reload_time + stats.empty_reload_extra * extra
+	return stats.reload_time * (modifiers.partial_reload if modifiers else 1.0)
 
 
 func reload_progress() -> float:
@@ -310,7 +314,7 @@ func raise() -> void:
 func get_spread() -> float:
 	var ads: float = player.ads if player else 0.0
 	var speed: float = Vector2(player.velocity.x, player.velocity.z).length() if player else 0.0
-	return spread_for(data, ads, speed > 1.5, not Net.dedicated and player != null and not player.is_on_floor())
+	return spread_for(data, ads, speed > 1.5, player != null and not player.is_on_floor())
 
 
 static func spread_for(stats: Data, ads: float, moving: bool, airborne := false) -> float:
@@ -492,6 +496,10 @@ func _next_recoil(ads: float) -> Vector2:
 
 func _resolve_melee() -> void:
 	var origin := camera.global_position
+	if Net.dedicated:
+		if Net.is_ready():
+			player.get_parent().online_round.slash.rpc_id(1, player.online_life, player.slot, -camera.global_basis.z)
+		return
 	var target := origin - camera.global_basis.z * data.range
 	var query := PhysicsRayQueryParameters3D.create(origin, target, 1 | 2 | 4, [player.get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)

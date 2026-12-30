@@ -34,6 +34,8 @@ const MOUSE_SENS := 0.0022
 
 # --- salud
 const MAX_HEALTH := 100.0
+const BODY_RADIUS := 0.35
+const BODY_HEIGHT := 1.75
 const REGEN_DELAY := 2.0
 const REGEN_RATE := 22.0
 
@@ -113,6 +115,7 @@ var class_slots: Array[int] = []
 var online_life := 0
 var grenade_kind := 0
 var grenade_count := 0
+var stun_time := 0.0
 
 const GRENADE_THROW_TIME := 0.34
 const GRENADE_RELEASE_FRAME := 0.12
@@ -145,11 +148,11 @@ func _ready() -> void:
 	up_direction = Vector3.UP
 
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.35
-	shape.height = 1.75
+	shape.radius = BODY_RADIUS
+	shape.height = BODY_HEIGHT
 	var cs := CollisionShape3D.new()
 	cs.shape = shape
-	cs.position = Vector3(0, 0.875, 0)
+	cs.position = Vector3(0, BODY_HEIGHT * 0.5, 0)
 	add_child(cs)
 
 	if not is_local:
@@ -405,7 +408,9 @@ func grenade_busy() -> bool:
 
 
 func _begin_grenade(short_throw := false) -> void:
-	if grenade_count == 0 or Net.online or grenade_busy():
+	if grenade_count == 0 or grenade_busy() or stun_time > 0.0:
+		return
+	if Net.online and (not Net.dedicated or not Net.is_ready() or not net_spawn_ready):
 		return
 	weapon.cancel_reload()
 	grenade_phase = GrenadePhase.PREP
@@ -414,6 +419,8 @@ func _begin_grenade(short_throw := false) -> void:
 	grenade_released = false
 	grenade_preview_wait = 0.0
 	short_grenade_throw = short_throw
+	if Net.dedicated:
+		get_parent().online_round.arm_grenade.rpc_id(1, online_life, short_throw)
 	viewmodel.hide()
 	viewmodel.flash.hide()
 	grenade_pose.pose_grenade(grenade_kind, 0.0, 0.0, false)
@@ -423,6 +430,8 @@ func _begin_grenade(short_throw := false) -> void:
 func cancel_grenade() -> void:
 	if not grenade_busy():
 		return
+	if Net.dedicated and Net.is_ready() and not grenade_released:
+		get_parent().online_round.disarm_grenade.rpc_id(1, online_life)
 	grenade_phase = GrenadePhase.IDLE
 	grenade_pose.hide()
 	if is_instance_valid(grenade_preview):
@@ -468,9 +477,16 @@ func _update_grenade(delta: float) -> void:
 
 
 func _throw_grenade() -> void:
-	if grenade_count == 0 or Net.online:
+	if grenade_count == 0:
 		return
 	var game = get_parent()
+	if Net.dedicated:
+		if Net.is_ready():
+			game.online_round.throw_grenade.rpc_id(1, online_life, -camera.global_basis.z)
+			grenade_count -= 1
+		return
+	if Net.online:
+		return
 	var grenade := Grenade.new()
 	grenade.shooter = self
 	grenade.match_state = game.team_match
@@ -617,7 +633,7 @@ func _physics_process(delta: float) -> void:
 		can_run = false
 	sprinting = sprint_held and can_run and not sprint_exhausted and stamina > 0.0
 
-	var target := wish * _movement_speed(input_dir)
+	var target := wish * _movement_speed(input_dir) * (0.65 if stun_time > 0.0 else 1.0)
 	var accel := ACCEL_GROUND if is_on_floor() else _air_acceleration()
 	velocity.x = move_toward(velocity.x, target.x, accel * delta)
 	velocity.z = move_toward(velocity.z, target.z, accel * delta)
@@ -685,6 +701,7 @@ func _process(delta: float) -> void:
 	if not alive:
 		return
 
+	stun_time = maxf(0.0, stun_time - delta)
 	_update_grenade(delta)
 	impact_mark_cooldown = maxf(0.0, impact_mark_cooldown - delta)
 	# cambio de arma
@@ -778,9 +795,9 @@ func _net_send(delta: float) -> void:
 	net_accum += delta
 	if net_accum < NET_SEND_INTERVAL:
 		return
-	net_accum = 0.0
+	net_accum = fmod(net_accum, NET_SEND_INTERVAL)
 	if Net.dedicated:
-		get_parent().online_round.move_player.rpc_id(1, global_position, rotation.y)
+		get_parent().online_round.move_player.rpc_id(1, online_life, global_position, rotation.y, is_on_floor())
 	else:
 		net_state.rpc(global_position, rotation.y, head.rotation.x if head else 0.0)
 
@@ -792,7 +809,8 @@ func _net_send(delta: float) -> void:
 func _remote_tick(_delta: float) -> void:
 	if net_states.is_empty():
 		return
-	var s := sample_state(Time.get_ticks_msec() * 0.001 - NET_INTERP)
+	var delay := 0.0 if Net.dedicated and Net.is_host else NET_INTERP
+	var s := sample_state(Time.get_ticks_msec() * 0.001 - delay)
 	global_position = s.pos
 	rotation.y = s.yaw
 	if net_sprite != null:
@@ -840,7 +858,7 @@ func accept_net_state(pos: Vector3, yaw: float) -> void:
 		var last: Dictionary = net_states[net_states.size() - 1]
 		# descarta duplicados (reordenación / reenvío de ENet)
 		var lpos: Vector3 = last.pos
-		if lpos.is_equal_approx(pos) and absf(last.yaw - yaw) < 0.0005:
+		if not Net.dedicated and lpos.is_equal_approx(pos) and absf(last.yaw - yaw) < 0.0005:
 			return
 	net_states.append({ "t": now, "pos": pos, "yaw": yaw })
 	while net_states.size() > NET_BUFFER_MAX:
@@ -995,6 +1013,7 @@ func respawn() -> void:
 	alive = true
 	invuln = 2.5
 	regen_wait = 0.0
+	stun_time = 0.0
 	stamina = 1.0
 	stamina_wait = 0.0
 	sprint_exhausted = false
@@ -1029,15 +1048,9 @@ func _apply_class(override: Variant = null, override_slot := -1) -> void:
 	var data := Classes.Weapon.loadout()
 	var was_custom := not class_slots.is_empty()
 	class_slots.clear()
-	grenade_count = 1
-	grenade_kind = 0
 	if not definition.is_empty():
 		class_slots.assign([definition.primary, definition.secondary, WeaponScript.KNIFE_SLOT])
-		grenade_kind = definition.grenade
-	bonus_modifiers = Classes.Bonuses.resolve(definition.get("bonuses", {}), grenade_kind)
-	grenade_count += bonus_modifiers.extra_stuns
-	impact_mark_cooldown = 0.0
-	game.hud.minimap.clear_impact()
+	_apply_class_equipment(definition)
 	for index in weapons.size():
 		var parts: Dictionary = {}
 		var limit := 2
@@ -1066,6 +1079,7 @@ func apply_online_loadout(profile: Dictionary, base: Array[WeaponScript.Data], l
 	online_life = life
 	applied_class_slot = selection
 	class_slots = OnlineLoadout.slots(profile, base)
+	_apply_class_equipment(profile)
 	var kit := OnlineLoadout.build(profile, base)
 	for index in weapons.size():
 		if kit.has(index):
@@ -1079,6 +1093,14 @@ func apply_online_loadout(profile: Dictionary, base: Array[WeaponScript.Data], l
 	previous_slot = class_slots[1]
 	switch_t = 0.0
 	ammo_changed.emit(weapon.ammo, weapon.reserve)
+
+
+func _apply_class_equipment(profile: Dictionary) -> void:
+	grenade_kind = profile.get("grenade", 0)
+	bonus_modifiers = Classes.Bonuses.resolve(profile.get("bonuses", {}), grenade_kind)
+	grenade_count = 1 + bonus_modifiers.extra_stuns
+	impact_mark_cooldown = 0.0
+	get_parent().hud.minimap.clear_impact()
 
 
 func sprint_restart_threshold() -> float:

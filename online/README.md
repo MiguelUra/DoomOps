@@ -40,6 +40,8 @@ Usa el binario estándar de Windows del mismo archivo oficial. Coloca los archiv
 2. Para probar con dos personas, crea una sala privada, comparte el código y pulsa **Iniciar partida** cuando se hayan unido. Las privadas admiten de 2 a 12 participantes en números pares.
 3. Para probar **Buscar partida** con solo dos personas, puedes cambiar `public_min` a `2` antes de iniciar el servicio. El valor de **4** permite 2v2 y la cola puede llenar hasta **6v6**. Los amigos que vayan a entrar a la misma sala deben usar el mismo servidor.
 
+Duelo y Zona Rotatoria admiten Santa Jacinta, Zona Colonial y Estación Espacial. Las salas públicas ofrecen dos combinaciones y rotan los mapas y modos. En las clases online puedes llevar arma principal, secundaria, cuchillo, granada y las mismas bonificaciones que en las partidas locales.
+
 La cola usa la latencia, la variación y la pérdida de cinco muestras UDP. El margen inicial es de 110 puntos y aumenta con la espera hasta 240. La puntuación suma el ping mediano, la mitad de la diferencia entre el ping mayor y menor, y el porcentaje de pérdida. Tolera hasta 40 % de pérdida en esta ventana corta. El voto dura 15 segundos, los empates se sortean y una sala pública incompleta vuelve a la cola antes de arrancar. La habilidad se actualiza tras partidas públicas completadas y se guarda por perfil de invitado y servidor. Si se borra el perfil local se crea una identidad nueva.
 
 ## Generar otra versión
@@ -51,4 +53,4 @@ godot --headless --path . --export-pack "DoomOps Server Linux" build/online/serv
 godot --headless --path . --export-release "DoomOps Client Windows" build/online/client/DoomOps.exe
 ```
 
-Actualiza juntos el PCK del servidor y el cliente. Mantén la carpeta de datos al actualizar. Si prefieres un binario Linux de exportación en lugar del ejecutable del editor, instala las plantillas Linux de la misma versión y exporta el preset dedicado con `--export-release`.
+Actualiza juntos `doomops.pck`, `lobby.py` y el cliente. El coordinador incluye los mapas de las salas y el PCK define el protocolo de partida. Conserva `config.json` y la carpeta de datos al actualizar. Si prefieres un binario Linux de exportación en lugar del ejecutable del editor, instala las plantillas Linux de la misma versión y exporta el preset dedicado con `--export-release`.

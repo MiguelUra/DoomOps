@@ -6,9 +6,11 @@ const Weapon := preload("res://scripts/weapon.gd")
 const Loadout := preload("res://scripts/online/loadout.gd")
 const Rules := preload("res://scripts/team_match.gd")
 const Zone := preload("res://scripts/rotating_zone.gd")
+const Grenade := preload("res://scripts/grenade.gd")
+const HitHistory := preload("res://scripts/online/hit_history.gd")
 const ADMISSION_SECONDS := 45.0
 const RESPAWN_SECONDS := 3.0
-const ARMORY_PROTOCOL := 3
+const ARMORY_PROTOCOL := 4
 
 signal equipment_changed(id: int)
 signal shot_received(id: int, suppressed: bool, radar: bool)
@@ -36,6 +38,13 @@ class Participant:
 	var reappear_at := 0.0
 	var moved_at := 0.0
 	var position: Vector3
+	var yaw := 0.0
+	var grounded := true
+	var bonuses: Loadout.Classes.Bonuses.Modifiers
+	var grenades := 0
+	var grenade_ready_at := 0.0
+	var short_throw := false
+	var stunned_until := 0.0
 
 var game
 var tickets: Dictionary
@@ -56,6 +65,10 @@ var end_left := 0.0
 var winner := -1
 var manifest_path := ""
 var state_left := 0.0
+var pose_left := 0.0
+var clock_received_at := 0.0
+var grenade_sequence := 0
+var grenade_replicas: Dictionary = {}
 
 
 func boot(path: String) -> bool:
@@ -162,6 +175,7 @@ func load_round(map_id: String, rule: String, roster: Dictionary, assigned: Dict
 		if unit.net_sprite != null and teams[id] == teams[game.player.net_id]:
 			unit.net_sprite.modulate = Color("#9bd8ff")
 	started = true
+	clock_received_at = _clock()
 	game.hud.set_online(roster.size())
 	game.hud.announce("EQUIPO " + Rules.TEAM_NAMES[teams[game.player.net_id]])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -210,13 +224,20 @@ func tick(delta: float) -> void:
 		elif member.reload_at > 0.0 and member.unit.alive:
 			_advance_reload(member, now)
 	game._host_regen(delta)
-	var limit := Rules.SCORE_LIMIT
 	if zone != null:
 		zone.advance(delta, members.values(), points)
-		limit = Zone.SCORE_LIMIT
-	if remaining <= 0.0 or points.max() >= limit:
+	if remaining <= 0.0 or points.max() >= score_limit():
 		_finish(-1 if points[0] == points[1] else int(points[1] > points[0]))
 		return
+	pose_left -= delta
+	if pose_left <= 0.0:
+		pose_left = Player.NET_SEND_INTERVAL - fmod(-pose_left, Player.NET_SEND_INTERVAL)
+		var poses := {}
+		for id in members:
+			var member: Participant = members[id]
+			if member.unit.alive:
+				poses[id] = [member.position, member.yaw, member.life]
+		pose_snapshot.rpc(poses)
 	state_left -= delta
 	if state_left <= 0.0:
 		state_left = 0.25
@@ -233,6 +254,7 @@ func round_state(total: Array[int], time_left: float, board: Dictionary, zone_in
 		zone_time: float, zone_owner: int, zone_contested: bool) -> void:
 	points = total
 	remaining = time_left
+	clock_received_at = _clock()
 	game.rpc_board(board)
 	if zone != null and zone_index >= 0:
 		if zone.index != zone_index:
@@ -282,6 +304,12 @@ func _reset_member(id: int, point: Vector3) -> void:
 		member.ammo[slot] = member.builds[slot].data.mag
 	member.life += 1
 	member.speed = 0.0
+	member.grounded = true
+	member.yaw = 0.0
+	member.bonuses = Loadout.Classes.Bonuses.resolve(member.profile.get("bonuses", {}), member.profile.get("grenade", 0))
+	member.grenades = 1 + member.bonuses.extra_stuns
+	member.grenade_ready_at = 0.0
+	member.stunned_until = 0.0
 	member.radar_at = -INF
 	equipment[id] = {"profile": member.profile, "slot": member.slot, "life": member.life, "selection": member.selection}
 	member.reload_at = 0.0
@@ -349,6 +377,8 @@ func equipment_text(id: int) -> String:
 	var data := arsenal[int(info.slot)]
 	var profile: Dictionary = info.profile
 	var side := "primary" if data.id == profile.get("primary", "") else "secondary"
+	if data.id != profile.get(side, ""):
+		return data.display
 	var parts: Dictionary = profile.get(side + "_parts", {})
 	var labels := PackedStringArray([data.display])
 	for slot: String in Loadout.Armory.SLOTS:
@@ -358,32 +388,37 @@ func equipment_text(id: int) -> String:
 
 
 @rpc("any_peer", "call_remote", "unreliable_ordered", 1)
-func move_player(pos: Vector3, yaw: float) -> void:
+func move_player(life: int, pos: Vector3, yaw: float, grounded: bool) -> void:
 	if not Net.is_host or not started or game.match_over or not pos.is_finite() or not is_finite(yaw):
 		return
 	var id := multiplayer.get_remote_sender_id()
 	var member: Participant = members.get(id)
-	if member == null or not member.unit.alive:
+	if member == null or not member.unit.alive or member.life != life:
 		return
 	var now := _clock()
 	var dt := clampf(now - member.moved_at, 0.03, 0.35)
 	var step := pos - member.position
-	if Vector2(step.x, step.z).length() > 0.5 + Player.SPRINT_SPEED * dt * 1.3 \
+	var speed_limit := Player.SPRINT_SPEED * member.bonuses.sprint_speed
+	if Vector2(step.x, step.z).length() > 0.5 + speed_limit * dt * 1.3 \
 			or absf(step.y) > 0.7 + 17.0 * dt:
 		correct_position.rpc_id(id, member.position)
 		return
 	member.position = pos
+	member.yaw = yaw
+	member.grounded = grounded
 	member.speed = Vector2(step.x, step.z).length() / dt
 	member.moved_at = now
 	member.unit.accept_net_state(pos, yaw)
-	pose.rpc(id, pos, yaw)
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
-func pose(id: int, pos: Vector3, yaw: float) -> void:
-	var unit: Player = game.peers.get(id)
-	if unit != null and not unit.is_local and unit.alive:
-		unit.accept_net_state(pos, yaw)
+func pose_snapshot(poses: Dictionary) -> void:
+	for id: int in poses:
+		var state: Array = poses[id]
+		var unit: Player = game.peers.get(id)
+		if unit != null and not unit.is_local and unit.alive \
+				and equipment.get(id, {}).get("life", -1) == state[2]:
+			unit.accept_net_state(state[0], state[1])
 
 
 @rpc("authority", "call_remote", "unreliable_ordered", 1)
@@ -403,7 +438,7 @@ func equip(life: int, slot: int) -> void:
 	member.reload_at = 0.0
 	member.slot = slot
 	member.burst_left = 0
-	member.next_shot = maxf(member.next_shot, now + member.builds[slot].data.draw_time)
+	member.next_shot = maxf(member.next_shot, now + member.builds[slot].data.draw_time * member.bonuses.draw_time)
 	var id := member.unit.net_id
 	equipment[id].slot = slot
 	equipped.rpc(id, life, slot)
@@ -412,15 +447,14 @@ func equip(life: int, slot: int) -> void:
 @rpc("any_peer", "call_remote", "reliable", 2)
 func reload(life: int, slot: int) -> void:
 	var member := _live_sender()
-	if member == null or life != member.life or slot != member.slot:
+	if member == null or life != member.life or slot != member.slot or member.grenade_ready_at != 0.0:
 		return
 	var now := _clock()
 	_advance_reload(member, now)
 	var data: Weapon.Data = member.builds[slot].data
-	if member.reload_at == 0.0 and member.ammo[member.slot] < data.mag:
+	if not data.melee and member.reload_at == 0.0 and member.ammo[member.slot] < data.mag:
 		member.burst_left = 0
-		var extra := data.empty_reload_extra if not data.shell_reload and member.ammo[member.slot] == 0 else 0.0
-		member.reload_at = now + data.reload_time + extra
+		member.reload_at = now + Weapon.reload_seconds(data, member.ammo[slot], member.bonuses)
 
 
 func _advance_reload(member: Participant, now: float) -> void:
@@ -432,6 +466,138 @@ func _advance_reload(member: Participant, now: float) -> void:
 		member.reload_at = member.reload_at + data.reload_time if member.ammo[slot] < data.mag else 0.0
 	if previous != member.ammo[slot]:
 		_sync_ammo(member, slot)
+
+
+@rpc("any_peer", "call_remote", "reliable", 2)
+func arm_grenade(life: int, short_throw: bool) -> void:
+	var member := _live_sender()
+	var now := _clock()
+	if member == null or life != member.life or member.grenades <= 0 \
+			or now < member.stunned_until or member.grenade_ready_at != 0.0 \
+			or (short_throw and member.bonuses.short_throw_speed <= 0.0):
+		return
+	_advance_reload(member, now)
+	member.reload_at = 0.0
+	member.burst_left = 0
+	member.short_throw = short_throw
+	member.grenade_ready_at = now + member.bonuses.grenade_prep + Player.GRENADE_RELEASE_FRAME
+
+
+@rpc("any_peer", "call_remote", "reliable", 2)
+func disarm_grenade(life: int) -> void:
+	var member := _live_sender()
+	if member != null and life == member.life:
+		member.grenade_ready_at = 0.0
+
+
+@rpc("any_peer", "call_remote", "reliable", 2)
+func throw_grenade(life: int, aim: Vector3) -> void:
+	var member := _live_sender()
+	if member == null or life != member.life:
+		return
+	var now := _clock()
+	var prepared_at := member.grenade_ready_at
+	member.grenade_ready_at = 0.0
+	var id := member.unit.net_id
+	if prepared_at == 0.0 or now + 0.10 < prepared_at or member.grenades <= 0 \
+			or now < member.stunned_until or not aim.is_finite() or not aim.is_normalized():
+		grenades_left.rpc_id(id, life, member.grenades)
+		return
+	member.grenades -= 1
+	member.next_shot = maxf(member.next_shot, now + Player.GRENADE_THROW_TIME - Player.GRENADE_RELEASE_FRAME)
+	grenades_left.rpc_id(id, life, member.grenades)
+	var kind: int = member.profile.get("grenade", 0)
+	var basis := Basis.looking_at(aim, Vector3.UP if absf(aim.y) < 0.999 else Vector3.BACK)
+	var launch := member.bonuses.short_throw_speed if member.short_throw else Grenade.THROW_SPEED
+	var origin := member.position + Vector3.UP * 1.62
+	var speed := Grenade.launch_velocity(basis, launch)
+	grenade_sequence += 1
+	var grenade := Grenade.new()
+	grenade.simulation = Grenade.Simulation.SERVER
+	grenade.position = origin
+	grenade.velocity = speed
+	grenade.detonated.connect(_grenade_blast.bind(grenade_sequence, id, member.team, kind))
+	game.add_child(grenade)
+	grenade_spawned.rpc(grenade_sequence, kind, origin, speed, basis)
+
+
+@rpc("authority", "call_remote", "reliable", 2)
+func grenades_left(life: int, count: int) -> void:
+	if game.player.online_life == life:
+		game.player.grenade_count = count
+
+
+@rpc("authority", "call_remote", "reliable")
+func grenade_spawned(key: int, kind: int, origin: Vector3, speed: Vector3, basis: Basis) -> void:
+	var grenade := Grenade.new()
+	grenade.simulation = Grenade.Simulation.REPLICA
+	grenade.position = origin
+	grenade.velocity = speed
+	grenade.kind = kind
+	grenade.set_visual(game.player.grenade_pose.grenade_models[kind], basis)
+	grenade_replicas[key] = grenade
+	game.add_child(grenade)
+
+
+func _grenade_blast(point: Vector3, key: int, source: int, source_team: int, kind: int) -> void:
+	grenade_exploded.rpc(key, point)
+	if game.match_over:
+		return
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var now := _clock()
+	for id: int in members:
+		var target: Participant = members[id]
+		if not _damageable(target, source_team, now):
+			continue
+		var distance := Grenade.exposed_distance(space, point,
+			target.position + Vector3.UP, Grenade.effect_radius(kind))
+		if not is_finite(distance):
+			continue
+		if kind == 1:
+			var duration := Grenade.stun_duration(distance)
+			target.stunned_until = maxf(target.stunned_until, now + duration)
+			target.grenade_ready_at = 0.0
+			stun.rpc_id(id, target.life, duration)
+		elif members.has(source):
+			game._apply_network_damage(source, id, Grenade.frag_damage(distance), point, now)
+
+
+@rpc("authority", "call_remote", "reliable")
+func grenade_exploded(key: int, point: Vector3) -> void:
+	var grenade: Grenade = grenade_replicas.get(key)
+	grenade_replicas.erase(key)
+	if is_instance_valid(grenade):
+		grenade.show_blast(point)
+
+
+@rpc("authority", "call_remote", "reliable", 2)
+func stun(life: int, duration: float) -> void:
+	var player: Player = game.player
+	if player.online_life == life:
+		player.cancel_grenade()
+		player.stun_time = maxf(player.stun_time, duration)
+		game.hud.announce("ATURDIDO")
+
+
+@rpc("any_peer", "call_remote", "reliable", 2)
+func slash(life: int, slot: int, aim: Vector3) -> void:
+	var member := _live_sender()
+	if member == null or life != member.life or slot != member.slot \
+			or not aim.is_finite() or not aim.is_normalized():
+		return
+	var data: Weapon.Data = member.builds[slot].data
+	var now := _clock()
+	if not data.melee or now + 0.035 < member.next_shot or now < member.stunned_until \
+			or member.grenade_ready_at != 0.0:
+		return
+	member.next_shot = now + 60.0 / data.rpm
+	var origin := member.position + Vector3.UP * 1.62
+	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var hit := _trace_player(space, member.unit.net_id, origin, aim, data.range, now - _rewind(member.unit.net_id))
+	var target: Participant = members.get(hit.get("id", 0))
+	if _damageable(target, member.team, now):
+		game._apply_network_damage(member.unit.net_id, target.unit.net_id, data.damage, origin, now)
+		confirm_hit.rpc_id(member.unit.net_id, member.life, false, target.position)
 
 
 @rpc("any_peer", "call_remote", "reliable", 2)
@@ -454,7 +620,8 @@ func fire(life: int, slot: int, aim: Vector3, ads: float, shot_number: int, star
 		elif member.burst_left == 0:
 			_sync_ammo(member, slot)
 			return
-	if now + 0.035 < ready_at or member.ammo[member.slot] <= 0:
+	if now + 0.035 < ready_at or member.ammo[member.slot] <= 0 \
+			or now < member.stunned_until or member.grenade_ready_at != 0.0:
 		_sync_ammo(member, slot)
 		return
 	if member.reload_at > 0.0 and not data.shell_reload:
@@ -470,33 +637,63 @@ func fire(life: int, slot: int, aim: Vector3, ads: float, shot_number: int, star
 	var origin := member.position + Vector3.UP * 1.62
 	var basis := Basis.looking_at(aim, Vector3.UP if absf(aim.y) < 0.999 else Vector3.BACK)
 	var spread := Weapon.spread_for(data, clampf(ads, 0.0, 1.0), member.speed > 1.5 \
-		and now - member.moved_at < 0.25)
+		and now - member.moved_at < 0.25, not member.grounded)
 	var pattern := Weapon.shot_offsets(data.pellets, spread, shot_number)
 	var hits := {}
 	var heads := {}
-	var exclude: Array[RID] = [member.unit.get_rid()]
-	for other: Participant in members.values():
-		if not other.unit.alive:
-			exclude.append(other.unit.get_rid())
 	var space: PhysicsDirectSpaceState3D = game.get_world_3d().direct_space_state
+	var past := now - _rewind(member.unit.net_id)
+	var marked := Vector3.INF
 	for offset in pattern:
 		var ray := (aim + basis.x * offset.x + basis.y * offset.y).normalized()
-		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, origin + ray * data.range, 3, exclude))
-		var target: Player = hit.get("collider") as Player
-		if target == null or not target.alive or teams[target.net_id] == member.team:
+		var hit := _trace_player(space, member.unit.net_id, origin, ray, data.range, past)
+		var target: Participant = members.get(hit.get("id", 0))
+		if not _damageable(target, member.team, now):
 			continue
-		if now < game.protect_until.get(target.net_id, 0.0):
-			continue
-		var height: float = (hit.position as Vector3).y - target.global_position.y
-		var damage := Weapon.damage_for(data, origin.distance_to(hit.position))
+		var height: float = hit.height
+		var damage := Weapon.damage_for(data, hit.distance)
 		var scale := data.headshot_mult if height > 1.25 else (data.upper_torso_mult if height >= 1.05 else 1.0)
-		hits[target.net_id] = float(hits.get(target.net_id, 0.0)) + damage * scale
-		heads[target.net_id] = heads.get(target.net_id, false) or height > 1.25
+		var victim := target.unit.net_id
+		hits[victim] = float(hits.get(victim, 0.0)) + damage * scale
+		heads[victim] = heads.get(victim, false) or height > 1.25
+		if not marked.is_finite():
+			marked = target.position
 	_publish_shot(member, data, origin, space, now)
 	for id in hits:
 		game._apply_network_damage(member.unit.net_id, id, hits[id], origin, now)
 	if not hits.is_empty():
-		confirm_hit.rpc_id(member.unit.net_id, true in heads.values())
+		confirm_hit.rpc_id(member.unit.net_id, member.life, true in heads.values(), marked)
+
+
+func _damageable(target: Participant, source_team: int, now: float) -> bool:
+	return target != null and target.unit.alive and target.team != source_team \
+		and now >= game.protect_until.get(target.unit.net_id, 0.0)
+
+
+func _rewind(shooter: int) -> float:
+	# El RTT cubre el envío de la pose al cliente y el regreso del disparo.
+	return clampf(Net.peer_rtt_ms(shooter) * 0.001 + Player.NET_INTERP
+		+ Player.NET_SEND_INTERVAL * 0.5, Player.NET_INTERP, 0.40)
+
+
+func _trace_player(space: PhysicsDirectSpaceState3D, shooter: int, origin: Vector3,
+		aim: Vector3, reach: float, past: float) -> Dictionary:
+	var ray := PhysicsRayQueryParameters3D.create(origin, origin + reach * aim, Grenade.WORLD_MASK)
+	ray.hit_from_inside = true
+	var wall := space.intersect_ray(ray)
+	var nearest := reach if wall.is_empty() else origin.distance_to(wall.position)
+	var result := {}
+	for id: int in members:
+		var target: Participant = members[id]
+		if id == shooter or not target.unit.alive:
+			continue
+		var state := target.unit.sample_state(past)
+		var feet: Vector3 = state.pos if not target.unit.net_states.is_empty() else target.position
+		var distance := HitHistory.capsule_distance(origin, aim, feet, Player.BODY_RADIUS, Player.BODY_HEIGHT)
+		if distance < nearest:
+			nearest = distance
+			result = {"id": id, "distance": distance, "height": (origin + distance * aim).y - feet.y}
+	return result
 
 
 func _sync_ammo(member: Participant, slot: int) -> void:
@@ -541,8 +738,12 @@ func shot_effect(id: int, position: Vector3, suppressed: bool, radar: bool) -> v
 
 
 @rpc("authority", "call_remote", "unreliable")
-func confirm_hit(headshot: bool) -> void:
+func confirm_hit(life: int, headshot: bool, marked: Vector3) -> void:
+	if game.player.online_life != life:
+		return
 	game.player.hit_confirmed.emit(headshot)
+	if marked.is_finite():
+		game.player.mark_impact(marked)
 	Sfx.play("headshot" if headshot else "hit")
 
 
@@ -590,13 +791,14 @@ func result_text() -> String:
 	return "%s · %d–%d" % [result, points[0], points[1]]
 
 
-func banner() -> String:
-	if not started:
-		return "Esperando jugadores…"
-	var side: String = Rules.TEAM_NAMES[teams[game.player.net_id]]
-	var clock := ceili(remaining)
-	return "%s   ·   ALFA %d : %d BRAVO   ·   %d:%02d" % [
-		side, points[0], points[1], floori(clock / 60.0), clock % 60]
+func score_limit() -> int:
+	return Zone.SCORE_LIMIT if zone != null else Rules.SCORE_LIMIT
+
+
+func display_time() -> float:
+	if game.match_over:
+		return remaining
+	return maxf(remaining - clampf(_clock() - clock_received_at, 0.0, 0.5), 0.0)
 
 
 func _connected_members() -> Array[int]:

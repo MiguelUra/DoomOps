@@ -16,7 +16,7 @@ CAPACITY = 12
 LEASE = 12
 VOTE_SECONDS = 15
 MODES = ("duel", "zone")
-MAPS = ("pueblo", "colonial")
+MAPS = ("pueblo", "colonial", "orbital")
 PROBE_PREFIX = b"DOOMOPS1"
 
 
@@ -103,7 +103,10 @@ class Lobby:
         if public:
             room["phase"] = "vote"
             room["deadline"] = time.monotonic() + VOTE_SECONDS
-            room["choices"] = list(zip(MAPS, MODES[::(-1 if self.vote_rotation % 2 else 1)]))
+            first = self.vote_rotation % len(MAPS)
+            mode = (self.vote_rotation // len(MAPS)) % len(MODES)
+            room["choices"] = [(MAPS[first], MODES[mode]),
+                               (MAPS[(first + 1) % len(MAPS)], MODES[1 - mode])]
             self.vote_rotation += 1
         self.rooms[key] = room
         for token in members:

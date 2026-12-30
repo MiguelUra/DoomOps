@@ -4,9 +4,9 @@ signal back
 signal classes
 
 const UI := preload("res://scripts/ui_style.gd")
-const MAPS := ["pueblo", "colonial"]
+const MAPS := ["pueblo", "colonial", "orbital"]
 const MODES := ["duel", "zone"]
-const MAP_NAMES := ["Santa Jacinta", "Zona Colonial"]
+const MAP_NAMES := ["Santa Jacinta", "Zona Colonial", "Estación Espacial"]
 const MODE_NAMES := ["Duelo", "Zona Rotatoria"]
 
 var endpoint: LineEdit

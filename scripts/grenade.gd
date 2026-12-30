@@ -1,7 +1,11 @@
 extends CharacterBody3D
 
+signal detonated(point: Vector3)
+enum Simulation { OFFLINE, SERVER, REPLICA }
+
 const FRAG_LETHAL_RADIUS := 4.0
 const FRAG_RADIUS := 6.0
+const STUN_RADIUS := 7.5
 const FUSE_TIME := 1.4
 const COLLISION_RADIUS := 0.12
 const WORLD_MASK := 1
@@ -14,6 +18,7 @@ const BOUNCE_RETENTION := 0.48
 var shooter: Node3D
 var match_state
 var kind := 0
+var simulation := Simulation.OFFLINE
 var fuse := FUSE_TIME
 var model := MeshInstance3D.new()
 var spin := Vector3(7.0, 3.0, -5.0)
@@ -82,8 +87,14 @@ func _physics_process(delta: float) -> void:
 
 func _detonate() -> void:
 	set_physics_process(false)
-	var radius := FRAG_RADIUS if kind == 0 else 7.5
-	Sfx.play_at("frag" if kind == 0 else "stun", global_position, -1.0)
+	if simulation == Simulation.SERVER:
+		detonated.emit(global_position)
+		queue_free()
+		return
+	if simulation == Simulation.REPLICA:
+		model.hide()
+		return
+	var radius := effect_radius(kind)
 	if is_instance_valid(shooter):
 		if match_state.active:
 			if not match_state.finished:
@@ -93,6 +104,14 @@ func _detonate() -> void:
 		else:
 			for enemy in get_tree().get_nodes_in_group("offline_enemies"):
 				_affect(enemy, radius)
+	show_blast(global_position)
+
+
+func show_blast(point: Vector3) -> void:
+	set_physics_process(false)
+	global_position = point
+	var radius := effect_radius(kind)
+	Sfx.play_at("frag" if kind == 0 else "stun", point, -1.0)
 	var effect := MeshInstance3D.new()
 	var mesh := SphereMesh.new()
 	mesh.radial_segments = 16
@@ -117,19 +136,36 @@ func _affect(target, radius: float) -> void:
 	if not is_instance_valid(target) or not target.alive:
 		return
 	var point: Vector3 = target.global_position + Vector3.UP
-	var origin := global_position + Vector3.UP * 0.13
-	var distance := origin.distance_to(point)
-	if distance >= radius:
-		return
-	var sight := PhysicsRayQueryParameters3D.create(origin, point, 1)
-	if not get_world_3d().direct_space_state.intersect_ray(sight).is_empty():
+	var distance := exposed_distance(get_world_3d().direct_space_state, global_position, point, radius)
+	if not is_finite(distance):
 		return
 	if kind == 1:
-		target.stun_time = maxf(target.stun_time, lerpf(0.7, 2.5, 1.0 - distance / radius))
+		target.stun_time = maxf(target.stun_time, stun_duration(distance))
 		return
-	var falloff := clampf(inverse_lerp(FRAG_LETHAL_RADIUS, FRAG_RADIUS, distance), 0.0, 1.0)
-	var damage := lerpf(100.0, 12.0, falloff)
+	var damage := frag_damage(distance)
 	if match_state.active:
 		match_state.damage_actor(target, shooter, damage, point)
 	else:
 		target.take_damage(damage, point)
+
+
+static func effect_radius(grenade_kind: int) -> float:
+	return FRAG_RADIUS if grenade_kind == 0 else STUN_RADIUS
+
+
+static func exposed_distance(space: PhysicsDirectSpaceState3D, center: Vector3, point: Vector3,
+		radius: float) -> float:
+	var origin := center + Vector3.UP * 0.13
+	var distance := origin.distance_to(point)
+	if distance >= radius:
+		return INF
+	var sight := PhysicsRayQueryParameters3D.create(origin, point, WORLD_MASK)
+	return distance if space.intersect_ray(sight).is_empty() else INF
+
+
+static func frag_damage(distance: float) -> float:
+	return lerpf(100.0, 12.0, clampf(inverse_lerp(FRAG_LETHAL_RADIUS, FRAG_RADIUS, distance), 0.0, 1.0))
+
+
+static func stun_duration(distance: float) -> float:
+	return lerpf(2.5, 0.7, clampf(distance / STUN_RADIUS, 0.0, 1.0))
