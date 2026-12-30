@@ -9,6 +9,7 @@ var tokens := ConfigFile.new()
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	tokens.load(SAVE_PATH)
 	endpoint = str(tokens.get_value("online", "endpoint", ""))
 	for arg in OS.get_cmdline_user_args():

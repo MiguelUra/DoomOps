@@ -106,6 +106,8 @@ func _ready() -> void:
 	var show_title := not joining_room and DisplayServer.get_name() != "headless" and (
 		args.is_empty() or (args.size() == 1 and args[0].begins_with("--online-api=")))
 	if joining_room:
+		# La pausa del menú se conserva al recargar la escena.
+		get_tree().paused = false
 		_setup_online_round()
 	var requested_map := TOWN_MAP if show_title or "--tdm" in args or "--zone" in args else BASE_MAP
 	for arg in args:
