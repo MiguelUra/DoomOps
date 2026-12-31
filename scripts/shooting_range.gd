@@ -127,6 +127,7 @@ func _open_armory() -> void:
 	add_child(compare_layer)
 	var backdrop := ColorRect.new()
 	backdrop.color = Color("#101915eb")
+	backdrop.theme = UI.theme()
 	compare_layer.add_child(backdrop)
 	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var center := CenterContainer.new()
@@ -137,8 +138,11 @@ func _open_armory() -> void:
 	surface.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 5, 21))
 	center.add_child(surface)
 	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 8)
 	surface.add_child(rows)
 	UI.text(rows, "Armero del Campo de tiro", 26, UI.TEXT, true)
+	var compare_hint := UI.text(rows, "Pulsa B en la galería para comparar desde el mismo punto.", 16, UI.MUTED)
+	compare_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	compare_panel = ArmoryPanel.new()
 	rows.add_child(compare_panel)
 	compare_panel.configure(Classes.Weapon.loadout()[player.slot],
@@ -156,7 +160,7 @@ func _open_armory() -> void:
 	actions.add_child(cancel)
 	cancel.pressed.connect(_close_armory)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	apply.grab_focus()
+	compare_panel.choices["optic"].grab_focus()
 
 
 func _close_armory(capture_mouse := true) -> void:
@@ -185,7 +189,7 @@ func _compare() -> void:
 		return
 	var trial := _trial()
 	if shots > 0:
-		trial["a" if trial.base else "b"] = "%d/%d · %.0f daño" % [on_target, shots, total_damage]
+		trial["a" if trial.base else "b"] = tr("%d/%d aciertos, %.0f de daño") % [on_target, shots, total_damage]
 	trial.base = not trial.base
 	_start_pass(trial)
 
@@ -235,15 +239,22 @@ func clear_results() -> void:
 
 func status() -> String:
 	var weapon_name: String = game.player.weapon.display_name()
-	var role: String = game.player.weapon.data.role
 	var trial: Dictionary = trials.get(game.player.slot, {})
-	if trial.is_empty() and not role.is_empty():
-		weapon_name += " · " + role
-	var label := "Clase equipada"
+	var label := tr("Clase equipada")
 	if not trial.is_empty():
-		label = "A · Base" if trial.base else "B · Configurada"
-		if trial.has("a") or trial.has("b"):
-			label += "  |  A %s  ·  B %s" % [trial.get("a", "—"), trial.get("b", "—")]
-	var actions := "golpes" if game.player.weapon.data.melee else "impactos"
-	return "%s  ·  %s  ·  %d/%d %s  ·  %.0f daño" % [
-		weapon_name, label, on_target, shots, actions, total_damage]
+		label = tr("De serie") if trial.base else tr("Configurada")
+	var results := tr("%d/%d aciertos") % [on_target, shots]
+	return tr("%s  ·  %s  ·  %s  ·  %.0f de daño") % [weapon_name, label, results, total_damage]
+
+
+func short_controls() -> String:
+	return tr("E  Armero   ·   B  Comparar   ·   X  Borrar resultados   ·   C  Cambiar clase")
+
+
+func comparison_status() -> String:
+	var trial: Dictionary = trials.get(game.player.slot, {})
+	if not trial.has("a") and not trial.has("b"):
+		if not trial.is_empty() and trial.parts.is_empty():
+			return tr("Equipa un accesorio en el armero para comparar dos configuraciones.")
+		return ""
+	return tr("De serie %s   ·   Configurada %s") % [trial.get("a", "—"), trial.get("b", "—")]

@@ -6,6 +6,7 @@ const COLORS := [UI.ACCENT, UI.DANGER]
 
 var clock: Label
 var goal: Label
+var ticker: PanelContainer
 var objective: Label
 var objective_panel: Panel
 var digits: Array[Label] = []
@@ -18,7 +19,7 @@ var refresh_in := 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var ticker := PanelContainer.new()
+	ticker = PanelContainer.new()
 	ticker.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ticker.add_theme_stylebox_override("panel", UI.surface(UI.PANEL, UI.STROKE, 4, 14))
 	add_child(ticker)
@@ -33,7 +34,7 @@ func _ready() -> void:
 	line.add_child(timing)
 	clock = _label(timing, "08:00", 26, UI.TEXT)
 	UI.set_display_font(clock)
-	goal = _label(timing, "A %d" % TeamMatch.SCORE_LIMIT, 13, UI.MUTED)
+	goal = _label(timing, "Meta %d" % TeamMatch.SCORE_LIMIT, 18, UI.MUTED)
 	_score(line, TeamMatch.TEAM_NAMES[1], COLORS[1])
 	objective_panel = Panel.new()
 	objective_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -47,7 +48,7 @@ func _ready() -> void:
 	objective.add_theme_color_override("font_color", UI.GOLD)
 	objective.add_theme_color_override("font_shadow_color", Color.BLACK)
 	objective.add_theme_constant_override("shadow_offset_y", 2)
-	objective.clip_text = true
+	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	add_child(objective)
 	_place(objective, Vector2(0.5, 0), Vector2(-270, 119), Vector2(540, 42))
 
@@ -89,6 +90,7 @@ func _ready() -> void:
 				if i != 0:
 					entries.append(cell)
 	board.hide()
+	set_text_scale(1.0)
 	hide()
 
 
@@ -98,7 +100,7 @@ func _score(row: HBoxContainer, team: String, tint: Color) -> void:
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	column.add_theme_constant_override("separation", 1)
 	row.add_child(column)
-	team_names.append(_label(column, team, 14, tint))
+	team_names.append(_label(column, team, 17, tint))
 	var score := _label(column, "0", 34, UI.TEXT)
 	UI.set_display_font(score)
 	digits.append(score)
@@ -135,10 +137,31 @@ func _place(node: Control, anchor: Vector2, origin: Vector2, extent: Vector2) ->
 	node.offset_bottom = origin.y + extent.y
 
 
+func set_text_scale(amount: float) -> void:
+	clock.add_theme_font_size_override("font_size", roundi(27 * amount))
+	goal.add_theme_font_size_override("font_size", roundi(18 * amount))
+	objective.add_theme_font_size_override("font_size", roundi(22 * amount))
+	for label in team_names:
+		label.add_theme_font_size_override("font_size", roundi(17 * amount))
+	for label in digits:
+		label.add_theme_font_size_override("font_size", roundi(34 * amount))
+	var ticker_width := 484.0 * amount
+	var ticker_height := 35.0 + 69.0 * amount
+	_place(ticker, Vector2(0.5, 0), Vector2(-ticker_width * 0.5, 24),
+		Vector2(ticker_width, ticker_height))
+	var objective_width := 650.0 * amount
+	var objective_height := 42.0 * amount
+	var objective_top := 32.0 + ticker_height
+	_place(objective_panel, Vector2(0.5, 0), Vector2(-objective_width * 0.5, objective_top),
+		Vector2(objective_width, objective_height))
+	_place(objective, Vector2(0.5, 0), Vector2(-objective_width * 0.5 + 12.0, objective_top),
+		Vector2(objective_width - 24.0, objective_height))
+
+
 func show_round(points: Array[int], remaining: float, limit: int, own_team: int,
 		objective_text: String) -> void:
 	show()
-	goal.text = "A %d" % limit
+	goal.text = "Meta %d" % limit
 	objective.visible = not objective_text.is_empty()
 	objective_panel.visible = objective.visible
 	objective.text = objective_text
@@ -153,7 +176,7 @@ func show_round(points: Array[int], remaining: float, limit: int, own_team: int,
 
 func update_online(round_state, camera: Camera3D, show_roster: bool) -> void:
 	board.hide()
-	visible = round_state.started
+	visible = round_state.started and not round_state.game.match_over
 	if not visible:
 		return
 	var own_team: int = round_state.teams.get(round_state.game.player.net_id, -1)
@@ -179,7 +202,7 @@ func update_match(match_state, show_roster: bool, delta: float) -> void:
 	refresh_in = 0.18
 	for i in match_state.members.size():
 		var member = match_state.members[i]
-		entries[i * 3].text = member.label
+		entries[i * 3].text = "Tú" if i == 0 else member.label
 		entries[i * 3 + 1].text = str(member.kills)
 		entries[i * 3 + 2].text = str(member.deaths)
 		entries[i * 3].add_theme_color_override("font_color", COLORS[member.team])

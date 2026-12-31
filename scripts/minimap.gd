@@ -19,6 +19,9 @@ var _uav_remaining := 0.0
 var _uav_positions := PackedVector3Array()
 
 
+var _heading_size := 16
+
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_map_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -116,18 +119,24 @@ func _center_view(center: Vector2) -> void:
 	_terrain.position = MAP_AREA.size * 0.5 - center * PIXELS_PER_METER
 
 
+func set_text_scale(amount: float) -> void:
+	# La cabecera tiene dos estados, MINIMAPA y MINIMAPA con UAV activo.
+	_heading_size = clampi(roundi(16.0 * amount), 16, 20)
+	queue_redraw()
+
+
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), UI.PANEL)
 	draw_rect(Rect2(Vector2.ZERO, size), UI.STROKE, false, 1.0)
 	draw_rect(MAP_AREA, Color("#111d17"))
 	draw_line(Vector2(10, 24), Vector2(size.x - 10, 24), UI.STROKE)
-	draw_string(ThemeDB.fallback_font, Vector2(10, 18), "MINIMAPA",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ACCENT)
-	draw_string(ThemeDB.fallback_font, Vector2(size.x - 19, 18), "N",
-		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#b5cbce"))
+	draw_string(ThemeDB.fallback_font, Vector2(10, 19), "MINIMAPA",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, _heading_size, ACCENT)
+	draw_string(ThemeDB.fallback_font, Vector2(size.x - 21, 19), "N",
+		HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("#b5cbce"))
 	if _uav_remaining > 0.0:
-		draw_string(ThemeDB.fallback_font, Vector2(87, 18), "UAV",
-			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#ffbf7d"))
+		draw_string(ThemeDB.fallback_font, Vector2(size.x - 65, 19), "UAV",
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#ffbf7d"))
 
 
 func _project(point: Vector3) -> Vector2:
@@ -141,8 +150,11 @@ func _draw_contacts() -> void:
 		if not view.has_point(point):
 			continue
 		var fade := minf(1.0, shot.remaining / 0.55)
-		_contacts.draw_circle(point, 5.0, Color(0.08, 0.03, 0.04, fade), true, -1.0, true)
-		_contacts.draw_circle(point, 3.5, Color(ENEMY, fade), true, -1.0, true)
+		var diamond := PackedVector2Array([point + Vector2.UP * 7, point + Vector2.RIGHT * 7,
+			point + Vector2.DOWN * 7, point + Vector2.LEFT * 7])
+		_contacts.draw_colored_polygon(diamond, Color(ENEMY, fade))
+		diamond.append(diamond[0])
+		_contacts.draw_polyline(diamond, Color(0.08, 0.03, 0.04, fade), 1.5, true)
 	if _impact_remaining > 0.0:
 		var point := _project(_impact_position)
 		if view.has_point(point):
@@ -151,7 +163,7 @@ func _draw_contacts() -> void:
 		for position in _uav_positions:
 			var point := _project(position)
 			if view.has_point(point):
-				_contacts.draw_arc(point, 5.0, 0.0, TAU, 18, Color("#ffbf7d"), 1.6, true)
+				_contacts.draw_rect(Rect2(point - Vector2(5, 5), Vector2(10, 10)), Color("#ffbf7d"), false, 1.6)
 	var center := MAP_AREA.size * 0.5
 	var arrow := PackedVector2Array()
 	for vertex: Vector2 in [Vector2(0, -7), Vector2(5, 5), Vector2(0, 2), Vector2(-5, 5)]:

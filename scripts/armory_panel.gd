@@ -11,6 +11,7 @@ var parts: Dictionary = {}
 var limit := 2
 var choices: Dictionary = {}
 var counter: Label
+var summary: Label
 var details: Label
 var bonuses: Variant
 
@@ -31,8 +32,21 @@ func _ready() -> void:
 		row.add_child(choice)
 		choices[slot] = choice
 		choice.item_selected.connect(_choose.bind(slot))
+	UI.text(self, "De serie → Configurada", 15, UI.GOLD)
+	summary = UI.text(self, "", 17)
+	summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var toggle := Button.new()
+	toggle.text = "Ver estadísticas completas"
+	toggle.toggle_mode = true
+	toggle.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	UI.style_button(toggle)
+	add_child(toggle)
 	details = UI.text(self, "", 15, UI.MUTED)
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	details.hide()
+	toggle.toggled.connect(func(expanded: bool):
+		details.visible = expanded
+		toggle.text = "Ocultar estadísticas" if expanded else "Ver estadísticas completas")
 
 
 func configure(weapon: Classes.Weapon.Data, selected: Dictionary, cap: int,
@@ -81,4 +95,8 @@ func _refresh() -> void:
 			if current == id:
 				selected = index
 		choice.select(selected)
-	details.text = Armory.description(base, Classes.resolve(base, parts, limit).data, parts, bonuses)
+	var data: Classes.Weapon.Data = Classes.resolve(base, parts, limit).data
+	var aim_time: float = bonuses.aim_time if bonuses else 1.0
+	summary.text = tr("Capacidad %d → %d  ·  Apuntar %d → %d ms") % [
+		base.mag, data.mag, roundi(1000.0 / base.ads_rate), roundi(1000.0 * aim_time / data.ads_rate)]
+	details.text = Armory.description(base, data, parts, bonuses)

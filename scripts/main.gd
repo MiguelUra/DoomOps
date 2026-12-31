@@ -215,7 +215,6 @@ func _ready() -> void:
 
 	if shot_path != "":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		hud.hint_t = 0.0
 	elif not joining_room:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -1042,7 +1041,10 @@ func retry_checkpoint() -> void:
 
 func apply_option(key: String, value: float) -> void:
 	options.set_value(key, value)
-	options.apply(player, get_viewport())
+	if key == "hud_text":
+		hud.set_text_scale(options.values.hud_text / 100.0)
+	else:
+		options.apply(player, get_viewport())
 	options_dirty = true
 
 

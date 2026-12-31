@@ -1,12 +1,13 @@
 extends RefCounted
 
 const PATH := "user://game_options.cfg"
-const DEFAULTS := {"sensitivity": 1.0, "volume": 100.0, "fov": 80.0, "scale": 75.0}
+const DEFAULTS := {"sensitivity": 1.0, "volume": 100.0, "fov": 80.0, "scale": 75.0, "hud_text": 100.0}
 const LIMITS := {
 	"sensitivity": Vector2(0.25, 2.5),
 	"volume": Vector2(0.0, 100.0),
 	"fov": Vector2(65.0, 100.0),
 	"scale": Vector2(50.0, 100.0),
+	"hud_text": Vector2(100.0, 150.0),
 }
 
 var values := DEFAULTS.duplicate()

@@ -15,6 +15,8 @@ signal online
 const UI := preload("res://scripts/ui_style.gd")
 
 var duel_button: Button
+var online_button: Button
+var settings_button: Button
 var team_maps: Dictionary
 var navigation: ScrollContainer
 var location: PanelContainer
@@ -29,13 +31,13 @@ func _ready() -> void:
 	add_child(navigation)
 	var column := VBoxContainer.new()
 	column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	column.add_theme_constant_override("separation", 17)
+	column.add_theme_constant_override("separation", 12)
 	navigation.add_child(column)
 
 	UI.text(column, "DOOM//OPS", 80, UI.TEXT, true)
 	UI.section_rule(column, UI.GOLD)
-	_button(column, "Multijugador online", true, func(): online.emit())
-	UI.text(column, "Partidas 6v6", 26, UI.TEXT, true)
+	online_button = _button(column, "Multijugador online", true, func(): online.emit())
+	UI.text(column, "Partidas 6v6 contra bots", 26, UI.TEXT, true)
 	var setup := _row(column)
 	var map_ids := team_maps.keys()
 	var map_names: Array[String] = []
@@ -43,7 +45,7 @@ func _ready() -> void:
 	var map_picker := _filter(setup, "Mapa", map_names, 0)
 	var difficulty := _filter(setup, "Dificultad", ["Fácil", "Normal", "Difícil"], 1)
 	var matches := _row(column)
-	duel_button = _button(matches, "Duelo por equipos", true,
+	duel_button = _button(matches, "Duelo por equipos", false,
 		func(): duel.emit(difficulty.selected, map_ids[map_picker.selected]))
 	_button(matches, "Zona rotatoria", false,
 		func(): rotating_zone.emit(difficulty.selected, map_ids[map_picker.selected]))
@@ -51,12 +53,22 @@ func _ready() -> void:
 	UI.section_rule(column)
 	UI.text(column, "Misiones", 25, UI.TEXT, true)
 	var missions := _row(column)
+	var town := _mission_column(missions, "Recupera la baliza en Santa Jacinta.")
+	var route_row := _row(town)
+	var route_title := UI.text(route_row, "Entrada de la misión", 17, UI.MUTED)
+	route_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var route := _options(["Mercado", "Calle Alta"], 0)
-	_button(missions, "Última baliza", false, func(): town_mission.emit(route.selected))
-	missions.add_child(route)
-	_button(missions, "Corte de señal", false, func(): mission.emit())
+	route.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	route_row.add_child(route)
+	_button(town, "Última baliza", false, func(): town_mission.emit(route.selected))
+	var base := _mission_column(missions, "Recupera el módulo en Instalación.")
+	var spacer := Control.new()
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	base.add_child(spacer)
+	_button(base, "Corte de señal", false, func(): mission.emit())
 
-	UI.text(column, "Otros modos", 25, UI.TEXT, true)
+	UI.text(column, "Práctica y otros modos", 25, UI.TEXT, true)
 	var mode_list := GridContainer.new()
 	mode_list.columns = 2
 	mode_list.add_theme_constant_override("h_separation", 10)
@@ -69,7 +81,7 @@ func _ready() -> void:
 	UI.section_rule(column)
 	var actions := _row(column)
 	_button(actions, "Clases", false, func(): classes.emit())
-	_button(actions, "Ajustes", false, func(): settings.emit())
+	settings_button = _button(actions, "Ajustes", false, func(): settings.emit())
 	_button(actions, "Salir", false, func(): get_tree().quit())
 
 	location = PanelContainer.new()
@@ -106,7 +118,7 @@ func _add_backdrop() -> void:
 func _layout_menu() -> void:
 	var margin := clampf(size.x * 0.05, 26.0, 80.0)
 	navigation.position = Vector2(margin, 30)
-	navigation.size = Vector2(minf(585.0, size.x - margin * 2), maxf(0.0, size.y - 60.0))
+	navigation.size = Vector2(minf(640.0, size.x - margin * 2), maxf(0.0, size.y - 60.0))
 	location.visible = size.x >= 1050.0
 	var caption_size := location.get_combined_minimum_size()
 	location.size = caption_size
@@ -118,6 +130,16 @@ func _row(parent: Control) -> HBoxContainer:
 	row.add_theme_constant_override("separation", 10)
 	parent.add_child(row)
 	return row
+
+
+func _mission_column(parent: Control, description: String) -> VBoxContainer:
+	var group := VBoxContainer.new()
+	group.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	group.add_theme_constant_override("separation", 5)
+	parent.add_child(group)
+	var context := UI.text(group, description, 17, UI.MUTED)
+	context.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return group
 
 
 func _filter(parent: Control, title: String, labels: Array[String], index: int) -> OptionButton:
