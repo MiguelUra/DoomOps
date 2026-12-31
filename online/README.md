@@ -37,12 +37,12 @@ Usa el binario estándar de Windows del mismo archivo oficial. Coloca los archiv
 ## Entrar a jugar
 
 1. Abre el cliente y entra en **Multijugador online**. Introduce `https://juego.tudominio.com`.
-2. Para probar con dos personas, crea una sala privada, comparte el código y pulsa **Iniciar partida** cuando se hayan unido. Las privadas admiten de 2 a 12 participantes en números pares.
+2. Para probar con dos personas, crea una sala privada, comparte el código y pulsa **Iniciar partida** cuando se hayan unido. Las privadas admiten de 2 a 12 participantes. Duelo y Zona Rotatoria requieren un número par. Todos contra todos admite también números impares.
 3. Para probar **Buscar partida** con solo dos personas, puedes cambiar `public_min` a `2` antes de iniciar el servicio. El valor de **4** permite 2v2 y la cola puede llenar hasta **6v6**. Los amigos que vayan a entrar a la misma sala deben usar el mismo servidor.
 
-Duelo y Zona Rotatoria admiten Santa Jacinta, Zona Colonial y Estación Espacial. Las salas públicas ofrecen dos combinaciones y rotan los mapas y modos. En las clases online puedes llevar arma principal, secundaria, cuchillo, granada y las mismas bonificaciones que en las partidas locales.
+Duelo, Zona Rotatoria y Todos contra todos admiten Santa Jacinta, Zona Colonial y Estación Espacial. Para jugar Todos contra todos en el VPS, usa `lobby.py` y el PCK dedicado de la misma revisión, además de clientes actualizados. Las salas públicas ofrecen dos combinaciones y rotan los mapas y modos. En las clases online puedes llevar arma principal, secundaria, cuchillo, granada y las mismas bonificaciones que en las partidas locales.
 
-La cola usa la latencia, la variación y la pérdida de cinco muestras UDP. El margen inicial es de 110 puntos y aumenta con la espera hasta 240. La puntuación suma el ping mediano, la mitad de la diferencia entre el ping mayor y menor, y el porcentaje de pérdida. Tolera hasta 40 % de pérdida en esta ventana corta. El voto dura 15 segundos, los empates se sortean y una sala pública incompleta vuelve a la cola antes de arrancar. La habilidad se actualiza tras partidas públicas completadas y se guarda por perfil de invitado y servidor. Si se borra el perfil local se crea una identidad nueva.
+La cola usa la latencia, la variación y la pérdida de cinco muestras UDP. El margen inicial es de 110 puntos y aumenta con la espera hasta 240. La puntuación suma el ping mediano, la mitad de la diferencia entre el ping mayor y menor, y el porcentaje de pérdida. Tolera hasta 40 % de pérdida en esta ventana corta. El voto dura 15 segundos, los empates se sortean y una sala pública incompleta vuelve a la cola antes de arrancar. La habilidad para equilibrar equipos se actualiza tras partidas públicas por equipos completadas y se guarda por perfil de invitado y servidor. Todos contra todos no cambia esta puntuación. Si se borra el perfil local se crea una identidad nueva.
 
 ## Generar otra versión
 

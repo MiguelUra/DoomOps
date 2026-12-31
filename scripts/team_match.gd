@@ -1,8 +1,9 @@
 extends Node
-## Duelo por equipos local. La simulación y el marcador viven en esta escena.
+## Simulación local de los modos competitivos con bots.
 
 signal player_shot_reported(hearers: int)
 
+const FreeForAll := preload("res://scripts/free_for_all.gd")
 const Zone := preload("res://scripts/rotating_zone.gd")
 const Bot := preload("res://scripts/team_bot.gd")
 const Weapon := preload("res://scripts/weapon.gd")
@@ -28,6 +29,7 @@ class Member:
 var game
 var members: Array[Member] = []
 var points: Array[int] = [0, 0]
+var free_for_all := false
 var active := false
 var finished := false
 var remaining := ROUND_TIME
@@ -39,13 +41,16 @@ var last_used := {}
 var player_spawn_samples: Array[float] = []
 
 
-func start(main, rotating := false, difficulty_level := 1) -> void:
+func start(main, rotating := false, difficulty_level := 1, individual := false) -> void:
 	game = main
 	active = true
 	finished = false
 	remaining = ROUND_TIME
 	elapsed = 0.0
-	points = [0, 0]
+	free_for_all = individual
+	points.clear()
+	points.resize(TEAM_SIZE * 2 if free_for_all else 2)
+	points.fill(0)
 	difficulty = clampi(difficulty_level, 0, 2)
 	last_used.clear()
 	player_spawn_samples.clear()
@@ -60,16 +65,17 @@ func start(main, rotating := false, difficulty_level := 1) -> void:
 	var sides: Array = [[], []]
 	for point in game.spawn_points:
 		sides[int(point.z < 0.0)].append(point)
-	for team in 2:
-		for i in TEAM_SIZE:
-			var slot := team * TEAM_SIZE + i
-			var member := Member.new()
-			member.label = "Tú" if slot == 0 else BOT_NAMES[slot - 1]
-			member.team = team
-			member.lane = i % 3
-			members.append(member)
-			var point: Vector3 = sides[team][i] if i < sides[team].size() else _choose_spawn(team)
-			_spawn_member(slot, point)
+	for slot in TEAM_SIZE * 2:
+		var side := slot / TEAM_SIZE
+		var index := slot % TEAM_SIZE
+		var member := Member.new()
+		member.label = "Tú" if slot == 0 else BOT_NAMES[slot - 1]
+		member.team = slot if free_for_all else side
+		member.lane = index % 3
+		members.append(member)
+		var point: Vector3 = sides[side][index] if not free_for_all and index < sides[side].size() \
+			else _choose_spawn(member.team)
+		_spawn_member(slot, point)
 
 
 func stop() -> void:
@@ -129,6 +135,8 @@ func _spawn_member(slot: int, point: Vector3) -> void:
 		bot.lane = member.lane
 		bot.difficulty = difficulty
 		bot.rally = _lane_rally(member.lane, point)
+		if free_for_all:
+			bot.rally_time = 0.0
 		bot.position = point
 		bot.rotation.y = yaw
 		member.unit = bot
@@ -146,6 +154,8 @@ func _lane_rally(lane: int, spawn: Vector3) -> Vector3:
 
 
 func score_limit() -> int:
+	if free_for_all:
+		return FreeForAll.SCORE_LIMIT
 	return Zone.SCORE_LIMIT if zone != null else SCORE_LIMIT
 
 
@@ -165,6 +175,13 @@ func report_player_shot(origin: Vector3, radius: float) -> void:
 
 
 func _choose_spawn(team: int) -> Vector3:
+	if free_for_all:
+		var rivals: Array[Vector3] = []
+		for member in members:
+			if member.team != team and is_instance_valid(member.unit) and member.unit.alive:
+				rivals.append(member.unit.global_position)
+		return FreeForAll.spawn_point(respawn_points, rivals, last_used, elapsed,
+			game.level.get_world_3d().direct_space_state)
 	var best := respawn_points[0]
 	var best_score := -INF
 	var space := game.level.get_world_3d().direct_space_state as PhysicsDirectSpaceState3D
@@ -231,7 +248,7 @@ func damage_actor(victim: Node, attacker: Node, amount: float, impact: Vector3) 
 		source.kills += 1
 		target.deaths += 1
 		target.respawn_in = 2.4
-		game.hud.team_feed(source.label, target.label, source.team)
+		game.hud.team_feed(source.label, target.label, -1 if free_for_all else source.team)
 		if zone == null:
 			points[source.team] += 1
 			if points[source.team] >= score_limit():
@@ -241,6 +258,14 @@ func damage_actor(victim: Node, attacker: Node, amount: float, impact: Vector3) 
 
 func _finish() -> void:
 	finished = true
+	if free_for_all:
+		var winner := FreeForAll.winner(points, range(members.size()))
+		var title := "Empate" if winner < 0 else ("Victoria" if winner == 0 else "Gana " + members[winner].label)
+		var player := members[0]
+		var summary := "Todos contra todos · %d bajas · %d muertes\nMejor puntuación · %d bajas" % [
+			player.kills, player.deaths, points.max()]
+		game.hud.show_team_result(title, summary)
+		return
 	var title := "Empate"
 	if points[0] != points[1]:
 		title = "Victoria de Alfa" if points[0] > points[1] else "Victoria de Bravo"

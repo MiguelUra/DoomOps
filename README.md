@@ -92,6 +92,10 @@ flecha blanca permanece en el centro e indica tu dirección. Los disparos
 enemigos dejan un punto rojo durante tres segundos si su posición de tiro
 queda dentro del área visible.
 
+- **Todos contra todos.** Partida individual en Santa Jacinta, Zona Colonial o
+  Estación Espacial. Juega contra 11 bots o entra por Multijugador. Gana quien
+  consiga 30 bajas primero o lidere al terminar ocho minutos. Si se iguala
+  el primer puesto al acabar el tiempo, la ronda termina empatada.
 - **Duelo por equipos · Santa Jacinta.** Juegas en Alfa con cinco bots
   aliados contra seis bots de Bravo. Gana el primero en alcanzar 50 bajas o
   el equipo que vaya por delante al terminar los 8 minutos. Las bajas de
@@ -321,6 +325,7 @@ Se pasan después de `--`:
 | `--waves` | Inicia Supervivencia directamente. |
 | `--tdm` | Inicia directamente el duelo local 6v6 en Santa Jacinta. |
 | `--zone` | Inicia Zona rotatoria en Santa Jacinta. |
+| `--ffa` | Inicia Todos contra todos con bots en Santa Jacinta. |
 | `--range` | Abre el Campo de tiro. |
 | `--town-mission` / `--town-mission-east` | Inicia Última baliza por Mercado o Calle Alta. |
 | `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta, 11 = Cenzontle offline, 12 = SVD offline, 13 = Vértice offline). |

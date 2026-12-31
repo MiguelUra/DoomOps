@@ -3,6 +3,7 @@ extends Control
 
 signal duel(difficulty: int, map_id: String)
 signal rotating_zone(difficulty: int, map_id: String)
+signal free_for_all(difficulty: int, map_id: String)
 signal town_mission(route: int)
 signal shooting_range
 signal mission
@@ -37,7 +38,7 @@ func _ready() -> void:
 	UI.text(column, "DOOM//OPS", 80, UI.TEXT, true)
 	UI.section_rule(column, UI.GOLD)
 	online_button = _button(column, "Multijugador online", true, func(): online.emit())
-	UI.text(column, "Partidas 6v6 contra bots", 26, UI.TEXT, true)
+	UI.text(column, "Partidas contra bots", 26, UI.TEXT, true)
 	var setup := _row(column)
 	var map_ids := team_maps.keys()
 	var map_names: Array[String] = []
@@ -49,6 +50,8 @@ func _ready() -> void:
 		func(): duel.emit(difficulty.selected, map_ids[map_picker.selected]))
 	_button(matches, "Zona rotatoria", false,
 		func(): rotating_zone.emit(difficulty.selected, map_ids[map_picker.selected]))
+	_button(column, "Todos contra todos", false,
+		func(): free_for_all.emit(difficulty.selected, map_ids[map_picker.selected]))
 
 	UI.section_rule(column)
 	UI.text(column, "Misiones", 25, UI.TEXT, true)

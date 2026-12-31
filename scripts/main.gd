@@ -110,7 +110,7 @@ func _ready() -> void:
 		# La pausa del menú se conserva al recargar la escena.
 		get_tree().paused = false
 		_setup_online_round()
-	var requested_map := TOWN_MAP if show_title or "--tdm" in args or "--zone" in args else BASE_MAP
+	var requested_map := TOWN_MAP if show_title or "--tdm" in args or "--zone" in args or "--ffa" in args else BASE_MAP
 	for arg in args:
 		if arg.begins_with("--map="):
 			requested_map = arg.substr(6)
@@ -220,8 +220,8 @@ func _ready() -> void:
 
 	wave_delay = 1.2
 	if net_mode == "":
-		if "--tdm" in args or "--zone" in args:
-			start_team_match("--zone" in args, 1, requested_map)
+		if "--tdm" in args or "--zone" in args or "--ffa" in args:
+			start_team_match("--zone" in args, 1, requested_map, "--ffa" in args)
 		elif "--range" in args:
 			start_practice()
 		elif "--town-mission" in args or "--town-mission-east" in args:
@@ -1003,7 +1003,7 @@ func start_practice() -> void:
 	practice.start(self)
 
 
-func start_team_match(rotating := false, difficulty := 1, selected_map := TOWN_MAP) -> void:
+func start_team_match(rotating := false, difficulty := 1, selected_map := TOWN_MAP, free_for_all := false) -> void:
 	practice.stop()
 	town_route = -1
 	team_match.stop()
@@ -1014,7 +1014,7 @@ func start_team_match(rotating := false, difficulty := 1, selected_map := TOWN_M
 	hud.close_offline_menu()
 	hud.reset_round_ui(true)
 	player.camera.make_current()
-	team_match.start(self, rotating, difficulty)
+	team_match.start(self, rotating and not free_for_all, difficulty, free_for_all)
 
 
 func prepare_front_menu() -> void:

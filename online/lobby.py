@@ -15,7 +15,9 @@ from pathlib import Path
 CAPACITY = 12
 LEASE = 12
 VOTE_SECONDS = 15
-MODES = ("duel", "zone")
+TEAM_MODES = ("duel", "zone")
+FREE_FOR_ALL = "ffa"
+MODES = TEAM_MODES + (FREE_FOR_ALL,)
 MAPS = ("pueblo", "colonial", "orbital")
 PROBE_PREFIX = b"DOOMOPS1"
 
@@ -104,9 +106,10 @@ class Lobby:
             room["phase"] = "vote"
             room["deadline"] = time.monotonic() + VOTE_SECONDS
             first = self.vote_rotation % len(MAPS)
-            mode = (self.vote_rotation // len(MAPS)) % len(MODES)
-            room["choices"] = [(MAPS[first], MODES[mode]),
-                               (MAPS[(first + 1) % len(MAPS)], MODES[1 - mode])]
+            modes = MODES if all(self.players[token].get("ffa") for token in members) else TEAM_MODES
+            mode = (self.vote_rotation // len(MAPS)) % len(modes)
+            room["choices"] = [(MAPS[first], modes[mode]),
+                               (MAPS[(first + 1) % len(MAPS)], modes[(mode + 1) % len(modes)])]
             self.vote_rotation += 1
         self.rooms[key] = room
         for token in members:
@@ -138,7 +141,10 @@ class Lobby:
             for token in room["members"]
         }
         tickets = {token: secrets.token_urlsafe(32) for token in ratings}
-        teams = balanced_teams(ratings)
+        if room["mode"] == FREE_FOR_ALL:
+            teams = {token: seat for seat, token in enumerate(ratings)}
+        else:
+            teams = balanced_teams(ratings)
         manifest = self.data / f"{room['key']}.json"
         result = manifest.with_suffix(".result.json")
         manifest.write_text(json.dumps({
@@ -161,7 +167,7 @@ class Lobby:
         print(f"Partida {room['key']} {room['map']} {room['mode']} UDP {port}", flush=True)
 
     def save_result(self, room):
-        if not room["public"] or not room["result"].is_file():
+        if not room["public"] or room["mode"] == FREE_FOR_ALL or not room["result"].is_file():
             return
         try:
             winner = json.loads(room["result"].read_text(encoding="utf-8")).get("winner")
@@ -201,12 +207,16 @@ class Lobby:
                     if player.get("room") == room["key"]:
                         player.pop("room")
             elif room["phase"] == "vote" and room["deadline"] <= now and self.match_port():
-                if len(room["members"]) % 2 or len(room["members"]) < self.config["public_min"]:
+                if len(room["members"]) < self.config["public_min"]:
                     self.requeue(room)
                     continue
                 counts = [list(room["votes"].values()).count(index) for index in range(2)]
                 choice = secrets.choice([i for i in range(2) if counts[i] == max(counts)])
-                room["map"], room["mode"] = room["choices"][choice]
+                map_id, mode = room["choices"][choice]
+                if mode in TEAM_MODES and len(room["members"]) % 2:
+                    self.requeue(room)
+                    continue
+                room["map"], room["mode"] = map_id, mode
                 try:
                     self.start_match(room)
                 except RequestError as error:
@@ -223,14 +233,16 @@ class Lobby:
             if room["phase"] != "vote" or room["deadline"] - now < 5:
                 continue
             # Admitir parejas durante la votación conserva grupos pares y les da tiempo de votar.
-            available = min(CAPACITY - len(room["members"]), len(eligible))
+            offers_ffa = any(mode == FREE_FOR_ALL for _, mode in room["choices"])
+            compatible = [token for token in eligible if not offers_ffa or self.players[token].get("ffa")]
+            available = min(CAPACITY - len(room["members"]), len(compatible))
             if (len(room["members"]) + available) % 2:
                 available = max(0, available - 1)
-            for token in eligible[:available]:
+            for token in compatible[:available]:
+                eligible.remove(token)
                 self.queue.remove(token)
                 self.players[token]["room"] = room["key"]
                 room["members"].append(token)
-            del eligible[:available]
         count = min(CAPACITY, len(eligible)) // 2 * 2
         if count < self.config["public_min"] or not self.match_port():
             return
@@ -251,7 +263,9 @@ class Lobby:
         if path == "/v1/start":
             if not room or room["phase"] != "private" or room["owner"] != token:
                 raise RequestError("Solo el anfitrión puede iniciar la sala privada.")
-            if len(room["members"]) < 2 or len(room["members"]) % 2 != 0:
+            if len(room["members"]) < 2:
+                raise RequestError("Hace falta al menos otro jugador.")
+            if room["mode"] in TEAM_MODES and len(room["members"]) % 2:
                 raise RequestError("Hace falta un número par de jugadores (2–12).")
             self.start_match(room)
         elif path == "/v1/vote":
@@ -271,6 +285,8 @@ class Lobby:
                 target = self.rooms.get(str(value.get("code", "")).strip().upper())
                 if not target or target["phase"] != "private" or len(target["members"]) == CAPACITY:
                     raise RequestError("Código inválido, sala llena o partida en curso.")
+                if target["mode"] == FREE_FOR_ALL and value.get("ffa") is not True:
+                    raise RequestError("Actualiza DoomOps para jugar Todos contra todos.")
                 target["members"].append(token)
                 self.players[token]["room"] = target["key"]
                 room = target
@@ -280,7 +296,8 @@ class Lobby:
                         or loss > 40 or ping + jitter * 0.5 + loss > 240):
                     raise RequestError("La conexión al servidor es inestable o demasiado lenta.")
                 self.players[token].update(
-                    ping=ping, quality=ping + 0.5 * jitter + loss, queued_at=time.monotonic()
+                    ping=ping, quality=ping + 0.5 * jitter + loss, queued_at=time.monotonic(),
+                    ffa=value.get("ffa") is True
                 )
                 self.queue.append(token)
         else:

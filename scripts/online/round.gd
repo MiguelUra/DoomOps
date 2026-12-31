@@ -5,6 +5,7 @@ const Player := preload("res://scripts/player.gd")
 const Weapon := preload("res://scripts/weapon.gd")
 const Loadout := preload("res://scripts/online/loadout.gd")
 const Rules := preload("res://scripts/team_match.gd")
+const FreeForAll := preload("res://scripts/free_for_all.gd")
 const Zone := preload("res://scripts/rotating_zone.gd")
 const Grenade := preload("res://scripts/grenade.gd")
 const HitHistory := preload("res://scripts/online/hit_history.gd")
@@ -53,6 +54,8 @@ var waiting := {}
 var members := {}
 var teams := {}
 var points: Array[int] = [0, 0]
+var free_for_all_spawns: Array[Vector3] = []
+var recent_spawns := {}
 var arsenal := Loadout.arsenal()
 var equipment := {}
 var selected_next := -1
@@ -80,12 +83,22 @@ func boot(path: String) -> bool:
 	if not data is Dictionary or not game.TEAM_MAPS.has(data.get("map")):
 		return false
 	mode = str(data.get("mode", ""))
-	if mode not in ["duel", "zone"] or not data.get("tickets") is Dictionary:
+	if mode not in ["duel", "zone", FreeForAll.ID] or not data.get("tickets") is Dictionary:
 		return false
 	tickets = data.tickets
 	if tickets.size() < 2 or tickets.size() > Net.DEDICATED_CAPACITY:
 		return false
+	if is_free_for_all():
+		var seats: Array = tickets.values()
+		for seat in tickets.size():
+			if not seats.has(float(seat)):
+				return false
+		_reset_individual_points(tickets.size())
 	game._load_map(data.map)
+	if is_free_for_all():
+		free_for_all_spawns.assign(game.spawn_points)
+		for marker in game.level.get_node("Apariciones/Reaparicion").get_children():
+			free_for_all_spawns.append(marker.global_position)
 	_create_zone()
 	return Net.start_dedicated(int(data.get("port", 0)))
 
@@ -116,10 +129,16 @@ func _remove_member(id: int) -> void:
 	if started:
 		for other in _connected_members():
 			game.rpc_despawn.rpc_id(other, id)
+		if game.match_over:
+			return
+		if is_free_for_all():
+			if teams.size() <= 1:
+				_finish(-1 if teams.is_empty() else teams.values()[0], false)
+			return
 		var present := [false, false]
 		for team in teams.values():
 			present[team] = true
-		if not game.match_over and (not present[0] or not present[1]):
+		if not present[0] or not present[1]:
 			_finish(0 if present[0] else 1, false)
 
 
@@ -166,6 +185,8 @@ func _begin() -> void:
 func load_round(map_id: String, rule: String, roster: Dictionary, assigned: Dictionary, kits: Dictionary) -> void:
 	teams = assigned
 	mode = rule
+	if is_free_for_all():
+		_reset_individual_points(teams.size())
 	game.rpc_roster(map_id, roster)
 	for id: int in kits:
 		_apply_equipment(id, kits[id])
@@ -177,7 +198,10 @@ func load_round(map_id: String, rule: String, roster: Dictionary, assigned: Dict
 	started = true
 	clock_received_at = _clock()
 	game.hud.set_online(roster.size())
-	game.hud.announce("EQUIPO " + Rules.TEAM_NAMES[teams[game.player.net_id]])
+	if is_free_for_all():
+		game.hud.announce(FreeForAll.TITLE.to_upper())
+	else:
+		game.hud.announce("EQUIPO " + Rules.TEAM_NAMES[teams[game.player.net_id]])
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	print("[online] ADMITTED %s %s, %d players" % [map_id, mode, roster.size()])
 
@@ -227,7 +251,9 @@ func tick(delta: float) -> void:
 	if zone != null:
 		zone.advance(delta, members.values(), points)
 	if remaining <= 0.0 or points.max() >= score_limit():
-		_finish(-1 if points[0] == points[1] else int(points[1] > points[0]))
+		var leader := FreeForAll.winner(points, teams.values()) if is_free_for_all() \
+			else (-1 if points[0] == points[1] else int(points[1] > points[0]))
+		_finish(leader)
 		return
 	pose_left -= delta
 	if pose_left <= 0.0:
@@ -252,6 +278,8 @@ func tick(delta: float) -> void:
 @rpc("authority", "call_remote", "unreliable_ordered")
 func round_state(total: Array[int], time_left: float, board: Dictionary, zone_index: int,
 		zone_time: float, zone_owner: int, zone_contested: bool) -> void:
+	if is_free_for_all() and game.match_over:
+		return
 	points = total
 	remaining = time_left
 	clock_received_at = _clock()
@@ -266,6 +294,16 @@ func round_state(total: Array[int], time_left: float, board: Dictionary, zone_in
 
 
 func _spawn_point(id: int) -> Vector3:
+	if is_free_for_all():
+		var rivals: Array[Vector3] = []
+		for member: Participant in members.values():
+			if is_instance_valid(member.unit) and member.unit.net_id != id and member.unit.alive:
+				rivals.append(member.position)
+		var now := _clock()
+		var point := FreeForAll.spawn_point(free_for_all_spawns, rivals, recent_spawns, now,
+			game.get_world_3d().direct_space_state)
+		recent_spawns[point] = now
+		return point
 	var side: Array[Vector3] = []
 	for point in game.spawn_points:
 		if int(point.z < 0.0) == teams[id]:
@@ -757,7 +795,7 @@ func _live_sender() -> Participant:
 func register_kill(killer: int, victim: int) -> void:
 	if not Net.is_host:
 		return
-	if mode == "duel":
+	if zone == null and killer != victim and teams.has(killer):
 		points[teams[killer]] += 1
 	members[victim].reappear_at = _clock() + RESPAWN_SECONDS
 
@@ -780,18 +818,53 @@ func finished(team: int, total: Array[int]) -> void:
 	game.match_over = true
 	winner = team
 	points = total
+	if is_free_for_all():
+		var final_board := {}
+		for id: int in game.peers:
+			if teams.has(id):
+				final_board[id] = {"k": points[teams[id]], "d": game.deaths.get(id, 0),
+					"ms": game.board.get(id, {}).get("ms", 0), "team": teams[id]}
+		game.rpc_board(final_board)
 	game.match_end_t = 8.0
 	game.player.net_spawn_ready = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().create_timer(8.0).timeout.connect(func(): Online.leave_match(result_text()))
 
 
+func is_free_for_all() -> bool:
+	return mode == FreeForAll.ID
+
+
+func _reset_individual_points(count: int) -> void:
+	points.resize(count)
+	points.fill(0)
+
+
+func participant_name(id: int) -> String:
+	return "J%d" % (int(teams.get(id, -1)) + 1) if teams.has(id) else "Jugador"
+
+
+func leading_score() -> int:
+	var score := 0
+	for id: int in game.peers:
+		if teams.has(id):
+			score = maxi(score, points[teams[id]])
+	return score
+
+
 func result_text() -> String:
+	if is_free_for_all():
+		if winner < 0:
+			return "Empate · %d bajas" % leading_score()
+		var title := "Victoria" if teams.get(game.player.net_id, -1) == winner else "Gana J%d" % (winner + 1)
+		return "%s · %d bajas" % [title, points[winner]]
 	var result: String = "Empate" if winner < 0 else "Gana " + Rules.TEAM_NAMES[winner]
 	return "%s · %d–%d" % [result, points[0], points[1]]
 
 
 func score_limit() -> int:
+	if is_free_for_all():
+		return FreeForAll.SCORE_LIMIT
 	return Zone.SCORE_LIMIT if zone != null else Rules.SCORE_LIMIT
 
 

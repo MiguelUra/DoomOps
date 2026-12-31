@@ -270,6 +270,7 @@ func _ready() -> void:
 	front_menu.hide()
 	front_menu.duel.connect(func(difficulty, map_id): main.start_team_match(false, difficulty, map_id))
 	front_menu.rotating_zone.connect(func(difficulty, map_id): main.start_team_match(true, difficulty, map_id))
+	front_menu.free_for_all.connect(func(difficulty, map_id): main.start_team_match(false, difficulty, map_id, true))
 	front_menu.town_mission.connect(func(route): main.start_town_operation(route))
 	front_menu.shooting_range.connect(func(): main.start_practice())
 	front_menu.mission.connect(func(): main.select_offline_mode(true))
@@ -474,7 +475,8 @@ func _open_front_settings() -> void:
 
 func _retry_result() -> void:
 	if team_result:
-		main.start_team_match(main.team_match.zone != null, main.team_match.difficulty, main.map_id)
+		main.start_team_match(main.team_match.zone != null, main.team_match.difficulty,
+			main.map_id, main.team_match.free_for_all)
 	else:
 		main.restart_operation()
 
@@ -1084,10 +1086,11 @@ func announce(text: String, duration := 2.4) -> void:
 func _refresh_board() -> void:
 	var data: Dictionary = main.board if main != null else {}
 	var ids: Array = data.keys()
+	var free_for_all: bool = Net.dedicated and main.online_round.is_free_for_all()
 	ids.sort_custom(func(a, b):
 		var ea: Dictionary = data[a]
 		var eb: Dictionary = data[b]
-		if ea.get("team", -1) != eb.get("team", -1):
+		if not free_for_all and ea.get("team", -1) != eb.get("team", -1):
 			return int(ea.team) < int(eb.team)
 		if int(ea.get("k", 0)) != int(eb.get("k", 0)):
 			return int(ea.get("k", 0)) > int(eb.get("k", 0))
@@ -1109,9 +1112,11 @@ func _refresh_board() -> void:
 			ping = "HOST"
 		elif ms > 0:
 			ping = "%d ms" % ms
-		var prefix: String = ["ALFA", "BRAVO"][int(e.team)] + " · " if e.has("team") else ""
+		var prefix: String = ["ALFA", "BRAVO"][int(e.team)] + " · " if not free_for_all and e.has("team") else ""
 		var mine: bool = player != null and id == player.net_id
 		var player_name := "Tú" if mine else "J%d" % (id % 10000 if Net.dedicated else id)
+		if free_for_all and not mine:
+			player_name = main.online_round.participant_name(id)
 		cells[0].text = prefix + player_name
 		cells[1].text = str(int(e.get("k", 0)))
 		cells[2].text = str(int(e.get("d", 0)))
@@ -1154,7 +1159,7 @@ func team_feed(killer: String, victim: String, team: int) -> void:
 		var old := killfeed_box.get_child(0)
 		killfeed_box.remove_child(old)
 		old.queue_free()
-	var label := _label(killfeed_box, 18, TeamHud.COLORS[team])
+	var label := _label(killfeed_box, 18, TeamHud.COLORS[team] if team >= 0 else UI.TEXT)
 	label.text = "%s   ›   %s" % [killer, victim]
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	var tween := label.create_tween()
@@ -1166,7 +1171,11 @@ func team_feed(killer: String, victim: String, team: int) -> void:
 func killfeed(killer: int, victim: int) -> void:
 	var l := _label(killfeed_box, 20, Color(0.88, 0.92, 0.96))
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	l.text = "J%d   ▸   J%d" % [killer, victim]
+	if Net.dedicated and main.online_round.is_free_for_all():
+		l.text = "%s   ▸   %s" % [main.online_round.participant_name(killer),
+			main.online_round.participant_name(victim)]
+	else:
+		l.text = "J%d   ▸   J%d" % [killer, victim]
 	l.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var tw := l.create_tween()
 	tw.tween_interval(4.0)

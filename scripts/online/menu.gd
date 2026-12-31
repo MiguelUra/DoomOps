@@ -5,9 +5,10 @@ signal classes
 
 const UI := preload("res://scripts/ui_style.gd")
 const MAPS := ["pueblo", "colonial", "orbital"]
-const MODES := ["duel", "zone"]
+const FreeForAll := preload("res://scripts/free_for_all.gd")
+const MODES := ["duel", "zone", FreeForAll.ID]
 const MAP_NAMES := ["Santa Jacinta", "Zona Colonial", "Estación Espacial"]
-const MODE_NAMES := ["Duelo", "Zona Rotatoria"]
+const MODE_NAMES := ["Duelo", "Zona Rotatoria", FreeForAll.TITLE]
 const EDGE_MARGIN := 24
 const PANEL_WIDTH := 650
 const PANEL_PADDING := 22.0
@@ -125,6 +126,8 @@ func _ready() -> void:
 
 
 func _fit_panel() -> void:
+	if not is_inside_tree():
+		return
 	var viewport_size := get_viewport_rect().size
 	var vertical_padding := EDGE_MARGIN * 2 + PANEL_PADDING * 1.1
 	var fixed_height := _header.get_combined_minimum_size().y + _footer.get_combined_minimum_size().y
@@ -201,7 +204,7 @@ func _join_room() -> void:
 		_show_notice("Introduce el código de invitación.", true)
 		code.grab_focus()
 		return
-	_act("/join", {"code": entered_code.to_upper()})
+	_act("/join", {"code": entered_code.to_upper(), "ffa": true})
 
 
 func _open_classes() -> void:
@@ -323,7 +326,10 @@ func _prepare_action(route: String, data: Dictionary) -> Dictionary:
 	var service := await Online.request("/health", {}, true)
 	if service.has("error") or _leave_queued:
 		return service
-	return await Online.measure_connection(str(service.host), int(service.probe_port))
+	var measured := await Online.measure_connection(str(service.host), int(service.probe_port))
+	if not measured.has("error"):
+		measured["ffa"] = true
+	return measured
 
 
 func _apply(response: Dictionary) -> void:
@@ -381,12 +387,14 @@ func _update_private_room(response: Dictionary, state_changed: bool) -> void:
 	if _copy_button == null:
 		_copy_button = _button(lobby, "Copiar código", _copy_room_code)
 		_start_button = _button(lobby, "Iniciar partida", func(): _act("/start"), true)
-	var move_focus := _start_button.has_focus() and (not owner or count < 2 or count % 2 != 0)
+	var needs_pair := str(response.mode) != FreeForAll.ID and count % 2 != 0
+	var can_start := count >= 2 and not needs_pair
+	var move_focus := _start_button.has_focus() and (not owner or not can_start)
 	_start_button.visible = owner
-	_start_button.disabled = count < 2 or count % 2 != 0
+	_start_button.disabled = not can_start
 	if count < 2:
 		status.text += "\nEspera a que se una otro jugador para iniciar."
-	elif count % 2 != 0:
+	elif needs_pair:
 		status.text += "\nHace falta un número par de jugadores para iniciar."
 	elif not owner:
 		status.text += "\nEl anfitrión iniciará la partida."
