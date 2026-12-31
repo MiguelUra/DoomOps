@@ -4,9 +4,9 @@ Fecha: 4 de diciembre de 2026. Diseño de referencia en [[Salas y emparejamiento
 
 ## Flujo en el juego
 
-- **Privada.** Crear una sala por código, elegir Santa Jacinta o Zona Colonial y Duelo o Zona Rotatoria. El anfitrión inicia con 2 a 12 jugadores en número par. El VPS asigna equipos y ejecuta la partida.
+- **Privada.** Crear una sala por código y elegir Santa Jacinta, Zona Colonial o Estación Espacial. Duelo y Zona Rotatoria inician con 2 a 12 participantes en número par. [[Todos contra todos]] admite también números impares. El servidor ejecuta la partida.
 - **Pública.** Medir cinco ecos UDP por jugador. La cola pondera ping mediano, variación y pérdida. El margen aumenta con la espera. El mínimo por defecto es 4 y admite hasta 12. La sala vota entre dos combinaciones de mapa y modo durante 15 segundos. El servicio sortea los empates y vuelve a reunir la sala si pierde el tamaño necesario.
-- **Equipos.** La API compara particiones de igual tamaño. Separa a los dos mejores si el segundo aventaja al tercero por al menos 150 puntos. Minimiza la diferencia de puntuación total y usa la distribución de la mitad superior para desempatar. SQLite guarda la habilidad de los invitados tras una partida pública completada.
+- **Equipos.** La API compara particiones de igual tamaño. Separa a los dos mejores si el segundo aventaja al tercero por al menos 150 puntos. Minimiza la diferencia de puntuación total y usa la distribución de la mitad superior para desempatar. SQLite guarda la habilidad de los invitados tras una partida pública por equipos completada. La votación puede ofrecer Todos contra todos cuando los clientes lo soportan.
 
 ## Implementación
 

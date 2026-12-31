@@ -8,6 +8,7 @@
 |---|---|
 | Duelo por equipos | Santa Jacinta, Zona Colonial o Estación Espacial. Jugador y cinco bots de Alfa contra seis bots de Bravo. 50 bajas o ventaja al acabar 8 minutos. Reaparición protegida y fuego amigo desactivado. |
 | Zona rotatoria | 6v6 en Santa Jacinta, Zona Colonial o Estación Espacial. El objetivo cambia cada 42 s. En Santa Jacinta rota Mercado → Plaza → Calle Alta. En Zona Colonial rota Paseo del Conde → Plaza de los Arcos → Parque de los Laureles. En Estación Espacial rota Hangar → Núcleo → Observatorio. Un equipo solo dentro gana 1 punto por segundo. En disputa se detiene la puntuación. Meta de 90 puntos o ventaja al cerrar 8 min. El HUD muestra dirección, distancia y tiempo de la zona. |
+| [[Todos contra todos]] | Santa Jacinta, Zona Colonial o Estación Espacial. Cada participante compite contra los otros 11. Meta de 30 bajas o primer puesto al cerrar 8 minutos. Empate si se iguala el primer puesto. |
 | Última baliza | Misión en Santa Jacinta. Entrada por Mercado o Calle Alta, repetidor en la ruta elegida, baliza en Plaza y extracción al norte. La recuperación de la baliza fija el punto de control. |
 | Corte de señal | Misión en Instalación. Terminal en Sala B, módulo en Ala CQB y extracción en Central. Tomar el módulo habilita el punto de control. |
 | Supervivencia | Oleadas con apariciones que buscan distancia y cobertura. El soldado mantiene distancia, y el corredor advierte su embestida con sonido. |
