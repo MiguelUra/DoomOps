@@ -19,10 +19,23 @@ Valores base del juego, antes de accesorios. El alcance es el máximo del rayo d
 | - | Cenzontle | 13 por perdigón hasta 9 m. Ocho perdigones. | 180 | 6 | 0,65 por cartucho | 42 | 0,042 / 0,006 |
 | = | SVD | 64 | 220 | 10 | 2,35 | 380 | 0,052 / 0,0055 |
 | V | Vértice | 29 | 800 dentro de la ráfaga | 30 | 2,06 | 210 | 0,029 / 0,007 |
+| N | Relámpago | 17 | 1.000 | 30 | 1,74 | 90 | 0,0185 / 0,0053 |
 
 La conexión directa admite las cuatro primeras. Las salas dedicadas admiten las armas de fuego de clase. Arista 90 es un subfusil con cargador superior, Cóndor 50 es una pistola pesada y Sierra G3 es un rifle semiautomático. Son modelos originales del juego. La escopeta se recarga por cartucho y permite interrumpir la recarga si ya hay munición. La 1911 y la Cóndor animan la corredera. El francotirador tiene ciclo de cerrojo y mira con zoom. El cuchillo ocupa su propia ranura al usar una clase.
 
 La escopeta lanza ocho perdigones en un grupo centrado. Al apuntar, la apertura base baja de 0,072 a 0,042. En el Campo de tiro y contra geometría estática se dibuja cada impacto válido. El daño al mismo blanco se suma y cuenta como un solo disparo.
+
+## Relámpago
+
+Subfusil de asalto cercano inspirado en la silueta exterior de la MP7 A1. Se equipa con **N** en el arsenal libre o en **Editor de clases → Principal → Subfusiles**. La malla original se creó en FreeCAD con paneles facetados, acabado gris y detalles turquesa. La fuente es `art_source/relampago/relampago.FCStd`. El GLB contiene 2.280 triángulos entre el cuerpo, la mira de serie, la pieza móvil y las dos variantes de cargador. Se conserva una copia editable en Blender.
+
+La ficha `assets/weapons/definitions/relampago.tres` define 17 de daño y 1.000 disparos por minuto. El daño cae de 17 a 9 entre 8 y 25 m de mapa. Usa 30 cartuchos, 41 con ampliado. La recarga base tarda 1,74 s con munición y 1,99 s desde vacío. Admite punto rojo, réflex de anillo, holográfica de ventana ancha, compensador, silenciador, cargador ampliado y láser.
+
+El rig compartido mantiene la mano dominante en el agarre. En la recarga, la mano izquierda pasa del agarre anterior al cargador y, desde vacío, a la pieza móvil. El cuerpo se desplaza hacia la derecha y se aleja de la cámara para dejar espacio al gesto.
+
+Godot 4.7.2 registró 189 comprobaciones del arsenal y 32 en el Campo de tiro con renderizado, todas correctas. Una secuencia real sobre el blanco de 4 m registró 4 disparos y 4 impactos. Dos clientes locales con el protocolo de armero 5 entraron a un Duelo dedicado en Zona Colonial con el Relámpago, punto rojo y 41 cartuchos. Queda pendiente probar el balance con jugadores y desplegar clientes y servidor de esta revisión en el VPS. [Referencia visual del fabricante](https://www.heckler-koch.com/en/Products/Military%20and%20Law%20Enforcement/Submachine%20guns/MP7)
+
+[[Capturas/relampago-freecad.jpg|Modelo en FreeCAD]] · [[Capturas/relampago-armero.jpg|Editor de clases]] · [[Capturas/relampago-mira.jpg|Mira de serie en el Campo de tiro]] · [[Capturas/relampago-recarga.jpg|Recarga parcial]]
 
 ## Vértice · 13 de diciembre de 2026
 

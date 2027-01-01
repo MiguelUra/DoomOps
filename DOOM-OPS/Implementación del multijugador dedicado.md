@@ -74,3 +74,7 @@ Los ZIP se generaron desde [8c9b4b7](https://github.com/MiguelUra/DoomOps/commit
 El PCK cliente pasó 177 comprobaciones de arsenal en Godot 4.7.2 headless sobre macOS. Con dos clientes que cargaron ese PCK y el coordinador empaquetado, se probó el sondeo UDP, la búsqueda específica con un segundo jugador en Cualquier modo, la votación por Zona Colonial y el inicio por ENet de Duelo, Zona Rotatoria y Todos contra todos. Los tres procesos dedicados usaron el PCK incluido en el ZIP.
 
 Queda por verificar la ejecución nativa de los EXE de esta revisión en Windows y jugar contra el VPS desde dos redes. En el VPS, conservar `config.json` y el directorio de datos, sustituir `lobby.py` y `doomops.pck` cuando terminen las partidas activas, y arrancar el coordinador. Para la prueba pública con dos personas usar `public_min` de 2. La respuesta de `/v1/health` debe listar `duel`, `zone` y `ffa` en `queue_modes`.
+
+## Relámpago y protocolo del armero 5
+
+El catálogo dedicado acepta el Relámpago como arma principal. Se añadió al final del arsenal, en el slot interno 13, y el protocolo pasa de 4 a 5 para que las instancias usen el mismo catálogo. En Zona Colonial, dos clientes locales entraron a Duelo dedicado con Relámpago, punto rojo y cargador de 41. Instalar el cliente y el servidor de la misma revisión cuando se prepare el próximo despliegue. Los paquetes de 8c9b4b7 corresponden al protocolo 4. [[Arsenal y clases#Relámpago|Ficha y pruebas del Relámpago]]

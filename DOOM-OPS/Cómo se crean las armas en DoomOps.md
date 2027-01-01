@@ -4,7 +4,7 @@
 
 Revisión del proyecto local del 13 de diciembre de 2026. Véase [[Arsenal y clases]] para balance y pruebas.
 
-Las 13 armas equipables del modo local, incluidas las 12 armas de fuego y el cuchillo, se construyen con el mismo script de combate y una ficha independiente para cada arma. Sus mallas de primera persona se importan de Blender. Fragmentaria y aturdidora usan el sistema independiente de granadas.
+Las 14 armas equipables del modo local, incluidas las 13 armas de fuego y el cuchillo, se construyen con el mismo script de combate y una ficha independiente para cada arma. Sus mallas de primera persona se importan mediante GLB. Fragmentaria y aturdidora usan el sistema independiente de granadas.
 
 ## Fichas y perfiles compartidos
 
@@ -31,14 +31,15 @@ Las fichas están en `assets/weapons/definitions` y los GLB en `assets/weapons`.
 | 10 | Cenzontle · `cenzontle` | `cenzontle.tres` | `cenzontle.glb` | Curvas compartidas con la escopeta, cartucho a cartucho |
 | 11 | SVD · `svd` | `svd.tres` | `svd.glb` | Pose por código |
 | 12 | Vértice · `vertice` | `vertice.tres` | `vertice.glb` | Pose por código y contactos de brazos horneados en Blender |
+| 13 | Relámpago · `relampago` | `relampago.tres` | `relampago.glb` | Trayectoria propia y manos ligadas a los contactos en Godot |
 
 ## Arte y animación
 
-1. La fuente editable es un `.blend` en `art_source`. Algunas mallas se reconstruyeron en Blender y otras partieron de una exportación de las mallas anteriores. Blender exporta un `.glb` que Godot importa. La configuración de importación se guarda junto al recurso.
-2. `viewmodel.gd` busca `Cuerpo`, `PiezaMovil` y `Cargador` o `Cartucho`. Las armas de fuego con cargador también aportan `CargadorAmpliado`. El armero importa las miras del piloto desde `assets/weapons/optic_library.glb` y la holográfica, los cargadores ligeros y la empuñadura desde `assets/weapons/attachment_library.glb`. Los cargadores conservan el pivote del modelo de serie para usar la misma animación de recarga. El visor compacto y el silenciador se importan de `assets/weapons/svd_accessories.glb`. El modelo del SVD conserva la malla desmontable `MiraSerie` en `svd.glb`. La 1911 tiene un martillo propio. La 1911 y la Cóndor 50 admiten el punto rojo compacto sobre la corredera. El cuchillo aporta solo `Cuerpo`. La posición de las piezas se anima desde el rig de Godot.
+1. La mayoría de las armas conserva un `.blend` como fuente editable en `art_source`. Algunas mallas se reconstruyeron en Blender y otras partieron de una exportación de las mallas anteriores. Blender exporta un `.glb` que Godot importa. La configuración de importación se guarda junto al recurso. Para el Relámpago, el `.FCStd` es la fuente editable. `art_source/relampago/modelar.py` tesela las caras de FreeCAD, guarda el GLB con el color lineal en `COLOR_0` y hornea los dos cargadores alrededor del mismo pivote. El `.blend` de esa carpeta es una copia editable importada del GLB.
+2. `viewmodel.gd` busca `Cuerpo`, `PiezaMovil` y `Cargador` o `Cartucho`. Las armas de fuego con cargador también aportan `CargadorAmpliado`. El armero importa las miras del piloto desde `assets/weapons/optic_library.glb` y la holográfica, los cargadores ligeros y la empuñadura desde `assets/weapons/attachment_library.glb`. Los cargadores conservan el pivote del modelo de serie para usar la misma animación de recarga. El visor compacto y el silenciador se importan de `assets/weapons/svd_accessories.glb`. El SVD, el Vértice y el Relámpago conservan la malla desmontable `MiraSerie` en sus GLB. La 1911 tiene un martillo propio. La 1911 y la Cóndor 50 admiten el punto rojo compacto sobre la corredera. El cuchillo aporta solo `Cuerpo`. La posición de las piezas se anima desde el rig de Godot.
 3. La mayoría de los modelos usa un atlas de acabados. La M4A1, la MP5, el SVD y el cuchillo usan color por vértice y el acabado del shader. Las granadas usan color por vértice. Fogonazo, trazas, partículas y algunos accesorios se construyen en el motor.
 4. `viewmodel.gd` configura por arma las anclas de manos, miras, cargador y fogonazo. El jugador usa un SubViewport con cámara propia y un rig compartido de brazos. Al apuntar, los puntos de mira del modelo se alinean con el centro de esa cámara.
-5. Las escenas `*_recarga.blend` se exportan mediante scripts de Python de Blender. Los archivos `*_reload_motion.gd` guardan pistas muestreadas de posición y rotación del arma y de las piezas. Godot interpola las pistas con el progreso de la recarga. El script de combate controla cuándo entra la munición; el modelo y las manos siguen ese progreso. Desenfundado, retroceso y la mayor parte de la animación de disparo se resuelven en Godot.
+5. Las escenas `*_recarga.blend` se exportan mediante scripts de Python de Blender. Los archivos `*_reload_motion.gd` guardan pistas muestreadas de posición y rotación del arma y de las piezas. Godot interpola las pistas con el progreso de la recarga. El script de combate controla cuándo entra la munición y el modelo sigue ese progreso. En el Relámpago, la muñeca de apoyo sigue el agarre delantero, el cargador y el punto de contacto en la recarga vacía usando los huesos del rig compartido. Desenfundado, retroceso y la mayor parte de la animación de disparo se resuelven en Godot.
 
 ## Instanciación, disparo y accesorios
 
@@ -52,12 +53,12 @@ Las clases locales aplican los accesorios sobre copias de las fichas. El choke r
 
 `art_source/granadas/granadas.blend` contiene las mallas `Fragmentaria`, `Aturdidora` y `Pasador`. Godot importa las tres desde `assets/weapons/granadas.glb`. La animación de preparación separa el pasador. El objeto lanzado reutiliza la malla y el material de la granada en la mano. `grenade.gd` se ocupa de física, rebote, mecha y efecto.
 
-En conexión directa están disponibles la M4A1, la MP5, la 1911 y la escopeta de corredera. Las salas dedicadas también admiten las armas de fuego de clase, incluido el Vértice. La escopeta usa una variante de su ficha que desactiva el bono de perdigón cercano. El anfitrión valida los impactos y el jugador remoto se ve como un sprite.
+En conexión directa están disponibles la M4A1, la MP5, la 1911 y la escopeta de corredera. Las salas dedicadas también admiten las armas de fuego de clase, incluidos el Vértice y el Relámpago. La escopeta usa una variante de su ficha que desactiva el bono de perdigón cercano. El anfitrión valida los impactos y el jugador remoto se ve como un sprite.
 
 ## Qué se toca para crear otra arma
 
 1. Darle un ID propio y una ficha `.tres`. Si comparte un perfil existente, enlazarlo y ajustar las propiedades específicas.
-2. Preparar un `.blend` y un GLB con las piezas que su tipo utiliza. Ajustar el punto de agarre, las miras y las piezas móviles con el rig del juego.
+2. Preparar una fuente editable y un GLB con las piezas que su tipo utiliza. Si el modelado se hace en FreeCAD, conservar el `.FCStd` y una copia editable en Blender. Ajustar el punto de agarre, las miras y las piezas móviles con el rig del juego.
 3. Registrar la ficha en `Weapon.loadout()` y asociar el GLB a su ID en `viewmodel.gd`. Si corresponde, añadirla a las listas de clase y revisar el acceso desde la interfaz. Las fichas y modelos se registran explícitamente.
 4. Reutilizar el comportamiento común y preparar la recarga y el sonido cuando el arma lo requiera. Verificar en el Campo de tiro el cambio de arma, cadera, mira, disparo, recarga parcial y en vacío, y accesorios compatibles. La regresión del arsenal se ejecuta con `godot --headless --path . --quit-after 800 -- --weapon-test`.
 

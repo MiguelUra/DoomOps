@@ -9,7 +9,7 @@
 | Área | Disponible | Pendiente de validar |
 |---|---|---|
 | Mapas y modos | Santa Jacinta, Zona Colonial, Estación Espacial, Instalación y Campo de tiro. Santa Jacinta, Zona Colonial y Estación Espacial admiten Duelo, Zona Rotatoria y [[Todos contra todos]] con bots. | Partidas humanas de prueba, con foco en coberturas, rutas y reapariciones. |
-| Combate | 13 armas locales, armero, accesorios, bonificaciones locales y cambio de clase. | Balance humano y comprobaciones de equipo en una partida dedicada real. |
+| Combate | 14 armas locales, armero, accesorios, bonificaciones locales y cambio de clase. | Balance humano y comprobaciones de equipo en una partida dedicada real. |
 | Renderizado | Iluminación de armas por mapa y precalentamiento de efectos del primer disparo en Compatibility. | Comparar primer impacto, carga y estabilidad general en la PC gamer con la versión actual. |
 | Multijugador | Salas privadas por código, búsqueda pública por modo con voto y servidor dedicado para Duelo, Zona Rotatoria y Todos contra todos en Santa Jacinta, Zona Colonial y Estación Espacial. | Confirmar despliegue, dos redes externas y consumo real del VPS. |
 
