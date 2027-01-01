@@ -5,7 +5,7 @@ Fecha: 4 de diciembre de 2026. Diseño de referencia en [[Salas y emparejamiento
 ## Flujo en el juego
 
 - **Privada.** Crear una sala por código y elegir Santa Jacinta, Zona Colonial o Estación Espacial. Duelo y Zona Rotatoria inician con 2 a 12 participantes en número par. [[Todos contra todos]] admite también números impares. El servidor ejecuta la partida.
-- **Pública.** Medir cinco ecos UDP por jugador. La cola pondera ping mediano, variación y pérdida. El margen aumenta con la espera. El mínimo por defecto es 4 y admite hasta 12. La sala vota entre dos combinaciones de mapa y modo durante 15 segundos. El servicio sortea los empates y vuelve a reunir la sala si pierde el tamaño necesario.
+- **Pública.** Seleccionar Cualquier modo, Duelo, Zona Rotatoria o Todos contra todos y pulsar Buscar partida. La cola usa cinco ecos UDP para medir ping mediano, variación y pérdida. Con al menos cuatro jugadores por defecto, la sala abre una votación de 15 segundos. En un modo fijo se vota el mapa. En Cualquier modo se puede votar una combinación de mapa y modo o completar una sala compatible.
 - **Equipos.** La API compara particiones de igual tamaño. Separa a los dos mejores si el segundo aventaja al tercero por al menos 150 puntos. Minimiza la diferencia de puntuación total y usa la distribución de la mitad superior para desempatar. SQLite guarda la habilidad de los invitados tras una partida pública por equipos completada. La votación puede ofrecer Todos contra todos cuando los clientes lo soportan.
 
 ## Implementación
@@ -53,3 +53,13 @@ Se reprodujo el bloqueo al restaurar el modo heredado durante una prueba de cont
 La corrección está en [676106f](https://github.com/MiguelUra/DoomOps/commit/676106fb18172f56d0e72150bcb02cfac5fcde38). Los ZIP de cliente y servidor de esa revisión están en `build/online/676106f`. El cliente final pasó 177 comprobaciones y el PCK dedicado arrancó localmente con Santa Jacinta y Zona Rotatoria. El nuevo PCK queda disponible para el siguiente despliegue en el VPS.
 
 Consulta [[Paridad de partidas y latencia del VPS]] para el HUD compartido, el equipo competitivo, la prueba del nuevo protocolo y la medición de la ruta.
+
+## Búsqueda pública por modo
+
+La búsqueda específica conserva el modo al reagrupar una sala. Quienes eligen Cualquier modo pueden completar una sala compatible. Un cliente anterior sigue entrando a la cola abierta. El cliente actualizado consulta `queue_modes` en `/v1/health` antes de solicitar un modo fijo.
+
+El VPS ejecuta `python C:/DoomOps/lobby.py C:/DoomOps/config.json` en Windows. Una vez configurado el dominio, el proxy HTTPS hacia `127.0.0.1:8080` y los puertos UDP de sondeo y partidas, el coordinador abre las votaciones y arranca un proceso headless de Godot por partida cuando hay un puerto libre. Con los valores de ejemplo, usa UDP 7776 para el sondeo y UDP 7777–7780 para cuatro partidas simultáneas. Las salas privadas se crean desde el juego. La guía está en `online/README.md`.
+
+`public_min` vale 4 por defecto y puede bajar a 2 para una prueba con dos jugadores. `public_max_quality` vale 240 puntos. El RTT medido anteriormente para el VPS fue 253,3 ms antes de sumar variación y pérdida. El límite se puede ajustar en `config.json` si se quiere admitir esa ruta. [[Paridad de partidas y latencia del VPS|Medición anterior de la ruta]]
+
+Se verificaron ocho casos del coordinador con Python y pasaron 177 comprobaciones del arsenal. Dos clientes Godot 4.7.2 conectados a una API local probaron la selección de Zona Rotatoria y Cualquier modo, la votación de mapa y la entrada por ENet a Zona Rotatoria en Zona Colonial. El despliegue de esta revisión y la prueba desde Internet quedan pendientes. [[Capturas/busqueda-publica-por-modo.png|Selector del cliente]]
