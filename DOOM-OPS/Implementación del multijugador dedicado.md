@@ -63,3 +63,14 @@ El VPS ejecuta `python C:/DoomOps/lobby.py C:/DoomOps/config.json` en Windows. U
 `public_min` vale 4 por defecto y puede bajar a 2 para una prueba con dos jugadores. `public_max_quality` vale 240 puntos. El RTT medido anteriormente para el VPS fue 253,3 ms antes de sumar variación y pérdida. El límite se puede ajustar en `config.json` si se quiere admitir esa ruta. [[Paridad de partidas y latencia del VPS|Medición anterior de la ruta]]
 
 Se verificaron ocho casos del coordinador con Python y pasaron 177 comprobaciones del arsenal. Dos clientes Godot 4.7.2 conectados a una API local probaron la selección de Zona Rotatoria y Cualquier modo, la votación de mapa y la entrada por ENet a Zona Rotatoria en Zona Colonial. El despliegue de esta revisión y la prueba desde Internet quedan pendientes. [[Capturas/busqueda-publica-por-modo.png|Selector del cliente]]
+
+## Paquetes Windows y VPS de 8c9b4b7
+
+Los ZIP se generaron desde [8c9b4b7](https://github.com/MiguelUra/DoomOps/commit/8c9b4b7ac0e5f982ebd597b946c744ac5082d4b4) con Godot 4.7.2 estable. Están en `build/online/8c9b4b7` junto con `SHA256SUMS.txt`. Se verificó el contenido de ambos ZIP y sus sumas SHA-256.
+
+- `DoomOps-Cliente-Windows-8c9b4b7.zip` incluye `DoomOps.exe` y `DoomOps.pck` para Windows x64.
+- `DoomOps-Servidor-8c9b4b7.zip` incluye `lobby.py`, `doomops.pck`, el runtime estándar de Godot para Windows x64 y su lanzador de consola, `config.windows.example.json` e instrucciones en `Actualizar-VPS.txt`. Verificado el SHA-512 del archivo oficial del runtime antes de extraer los ejecutables. El coordinador requiere Python 3.10 o posterior.
+
+El PCK cliente pasó 177 comprobaciones de arsenal en Godot 4.7.2 headless sobre macOS. Con dos clientes que cargaron ese PCK y el coordinador empaquetado, se probó el sondeo UDP, la búsqueda específica con un segundo jugador en Cualquier modo, la votación por Zona Colonial y el inicio por ENet de Duelo, Zona Rotatoria y Todos contra todos. Los tres procesos dedicados usaron el PCK incluido en el ZIP.
+
+Queda por verificar la ejecución nativa de los EXE de esta revisión en Windows y jugar contra el VPS desde dos redes. En el VPS, conservar `config.json` y el directorio de datos, sustituir `lobby.py` y `doomops.pck` cuando terminen las partidas activas, y arrancar el coordinador. Para la prueba pública con dos personas usar `public_min` de 2. La respuesta de `/v1/health` debe listar `duel`, `zone` y `ffa` en `queue_modes`.
