@@ -12,7 +12,7 @@ const OPTIC_MOUNTS := {
 	"shotgun": Vector3(0.0, 0.056, -0.135),
 	"cenzontle": Vector3(0.0, 0.052, -0.157),
 	"pistol": Vector3(0.0, 0.052, -0.024),
-	"condor": Vector3(0.0, 0.072, -0.020),
+	"condor": Vector3(0.0, 0.075, -0.023),
 	"sierra": Vector3(0.0, 0.100, -0.177),
 	"svd": Vector3(0.0, 0.079, -0.236),
 	"vertice": Vector3(0.0, 0.081, -0.231),

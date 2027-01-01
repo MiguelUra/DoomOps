@@ -49,7 +49,7 @@ const HIP_POS := Vector3(0.118, -0.126, -0.55)
 const M4_HIP_POS := Vector3(0.147, -0.122, -0.515)
 const MP5_HIP_RIGHT_OFFSET := 0.0254
 const HIP_AIM_DEPTH := 3.0
-const CONDOR_BARREL_FACE := Vector3(0, 0.035, -0.320)
+const CONDOR_BARREL_FACE := Vector3(0, 0.039, -0.3255)
 const RELAMPAGO_BARREL_FACE := Vector3(0, 0.018, -0.561)
 const FLUSH_COMPENSATOR_MOUNTS := {"condor": CONDOR_BARREL_FACE, "relampago": RELAMPAGO_BARREL_FACE}
 const COMPENSATOR_DEPTH := 0.058
@@ -77,7 +77,7 @@ const SHOT_MOTION := {
 	"sniper": Vector3(0.041, 0.064, 0.40),
 	"svd": Vector3(0.032, 0.039, 0.38),
 	"arista": Vector3(0.011, -0.016, 0.37),
-	"condor": Vector3(0.033, 0.059, 0.53),
+	"condor": Vector3(0.033, 0.041, 0.53),
 	"sierra": Vector3(0.024, 0.038, 0.46),
 }
 
@@ -455,7 +455,7 @@ func _build_attachment(id: String) -> MeshInstance3D:
 			_begin()
 			var mount := Vector3(0.048, 0.015, hand_rest.z - 0.075)
 			if weapon_id == "condor":
-				mount = Vector3(0, -0.037, -0.198)
+				mount = Vector3(0, -0.045, -0.198)
 			elif weapon_id == "relampago":
 				mount = Vector3(0.065, -0.009, -0.375)
 			elif pistol:
@@ -732,8 +732,8 @@ func _configure_condor_grips() -> void:
 	hand_rest = PISTOL_SUPPORT + Vector3(-0.003, 0, -0.004)
 	mag_seat = Vector3(0, -0.034, 0.012)
 	mag_grip = Vector3(-0.035, -0.064, 0.003)
-	rear_sight = Vector3(0, 0.083, 0.029)
-	sight_point = Vector3(0, 0.083, -0.277)
+	rear_sight = Vector3(0, 0.089, 0.039)
+	sight_point = Vector3(0, 0.089, -0.290)
 
 
 func _configure_sierra_grips() -> void:
@@ -894,6 +894,9 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 	elif top_mag:
 		hip = Vector3(0.114, -0.143, -0.47)
 		aimed.z = -0.29
+	elif weapon_id == "condor":
+		hip = Vector3(0.097, -0.113, -0.515)
+		aimed.z = -0.454
 	elif pistol:
 		hip = Vector3(0.071, -0.097, -0.49)
 		aimed.z = -0.424
@@ -920,7 +923,10 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 	elif pistol:
 		reload_shift = Vector3(0.041, 0.042, -0.022)
 		reload_angles = Vector3(0.14, 0.20, -0.35)
-	if weapon_id == "relampago":
+	if weapon_id == "condor":
+		reload_shift = Vector3(0.044, 0.074, -0.078)
+		reload_angles = Vector3(0.15, 0.17, -0.28)
+	elif weapon_id == "relampago":
 		# Da espacio bajo el armazón para ver la mano y el cargador.
 		reload_shift = Vector3(0.041, 0.100, -0.154)
 		reload_angles = Vector3(0.13, 0.09, -0.21)

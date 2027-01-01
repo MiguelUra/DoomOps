@@ -947,7 +947,7 @@ func eject_case() -> void:
 	var size := Vector3.ONE
 	match id:
 		"pistol", "condor":
-			port = Vector3(0.022, 0.047, -0.101)
+			port = Vector3(0.028, 0.050, -0.113) if id == "condor" else Vector3(0.022, 0.047, -0.101)
 			size = Vector3(0.83, 0.78, 0.83)
 		"smg", "arista":
 			size = Vector3(0.83, 0.80, 0.83)
