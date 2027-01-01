@@ -25,6 +25,16 @@ La conexión directa admite las cuatro primeras. Las salas dedicadas admiten las
 
 La escopeta lanza ocho perdigones en un grupo centrado. Al apuntar, la apertura base baja de 0,072 a 0,042. En el Campo de tiro y contra geometría estática se dibuja cada impacto válido. El daño al mismo blanco se suma y cuenta como un solo disparo.
 
+## Rediseño de la Cóndor 50 en FreeCAD
+
+Modelo exterior de pistola pesada para la estética 2.5D de DoomOps, con frontal largo y facetado, corredera estriada, acero satinado, empuñadura de grafito y puntos de mira ámbar. Se equipa con **9** en el arsenal libre o en **Editor de clases → Secundaria → Pistolas**. La fuente es `art_source/condor50/condor50.FCStd`. En la misma carpeta quedan la copia editable en Blender y el script de modelado. El GLB del juego tiene 2.210 triángulos en cinco mallas.
+
+La ficha `condor50.tres` conserva los valores anteriores, incluidos 51 de daño, 250 disparos por minuto, 7 cartuchos y los tiempos base de 1,79 s en recarga parcial y 2,00 s desde vacío. El cargador ampliado conserva su capacidad de 9. Se mantuvieron las trayectorias de recarga y los clips de manos. El alza de serie sigue la corredera y deja su sitio al punto rojo compacto. Se ajustó la boca del compensador al nuevo frontal y se montó el láser en el riel inferior.
+
+Pasaron 34 comprobaciones con renderizado en Godot 4.7.2 en el Campo de tiro y el editor de clases. Se verificaron el tiro semiautomático, el retroceso, la alineación de las dos miras, ambas recargas, el cierre de la corredera en vacío, la capacidad ampliada y el montaje del compensador y el láser. Pasaron también las 189 comprobaciones del arsenal. El GLB del Relámpago se regeneró con el exportador compartido y coincidió byte por byte con el anterior. Queda pendiente ver el nuevo acabado en Windows y en una partida desplegada.
+
+[[Capturas/condor-freecad.png|Modelo editable]] · [[Capturas/condor-armero.jpg|Cóndor con punto rojo y compensador en el armero]] · [[Capturas/condor-recarga-parcial.jpg|Recarga parcial]] · [[Capturas/condor-recarga-vacia.jpg|Recarga desde vacío]] · [[Capturas/condor-punto-rojo.jpg|Punto rojo en el Campo de tiro]]
+
 ## Relámpago
 
 Subfusil de asalto cercano inspirado en la silueta exterior de la MP7 A1. Se equipa con **N** en el arsenal libre o en **Editor de clases → Principal → Subfusiles**. La malla original se creó en FreeCAD con paneles facetados, acabado gris y detalles turquesa. La fuente es `art_source/relampago/relampago.FCStd`. El GLB contiene 2.280 triángulos entre el cuerpo, la mira de serie, la pieza móvil y las dos variantes de cargador. Se conserva una copia editable en Blender.
