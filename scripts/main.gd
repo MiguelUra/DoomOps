@@ -325,7 +325,7 @@ func _load_map(id: String) -> void:
 ## autoloads y el HUD reales; imprime una línea por comprobación y sale.
 func _weapon_self_test() -> void:
 	var p = player
-	_wt(p.weapons.size() == (4 if Net.online else WeaponScript.VERTICE_SLOT + 1), "ranuras disponibles (%d)" % p.weapons.size())
+	_wt(p.weapons.size() == (4 if Net.online else WeaponScript.RELAMPAGO_SLOT + 1), "ranuras disponibles (%d)" % p.weapons.size())
 	_wt(p.slot == 0, "empieza en la ranura 0")
 	_wt(p.weapon.data.id == "rifle", "empieza con el rifle")
 	_wt(p.weapon.ammo == 30, "rifle con 30 balas (%d)" % p.weapon.ammo)

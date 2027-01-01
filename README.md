@@ -48,7 +48,7 @@ entrada**. Este comando abre la escena editable desde la raíz del proyecto.
 | Apuntar (ADS) | Clic derecho |
 | Recargar | `R` |
 | Interactuar con un objetivo de misión | `E` |
-| Cambiar de arma | `1` M4A1 · `2` MP5 · `3` 1911 · `4` escopeta · `5` AK-47 offline · `6` francotirador offline · `7` cuchillo offline · `8` Arista 90 offline · `9` Cóndor 50 offline · `0` Sierra G3 offline · `-` Cenzontle offline · `=` SVD offline · `V` Vértice offline · `Q` anterior |
+| Cambiar de arma | `1` M4A1 · `2` MP5 · `3` 1911 · `4` escopeta · `5` AK-47 offline · `6` francotirador offline · `7` cuchillo offline · `8` Arista 90 offline · `9` Cóndor 50 offline · `0` Sierra G3 offline · `-` Cenzontle offline · `=` SVD offline · `V` Vértice offline · `N` Relámpago offline · `Q` anterior |
 | Equipar armas de una clase | `1` principal · `2` secundaria · `3` cuchillo · `Q` anterior |
 | Preparar y lanzar granada offline | Mantén `G` para quitar el pasador y suelta para lanzar |
 | Elegir clase al morir offline | `C` |
@@ -328,7 +328,7 @@ Se pasan después de `--`:
 | `--ffa` | Inicia Todos contra todos con bots en Santa Jacinta. |
 | `--range` | Abre el Campo de tiro. |
 | `--town-mission` / `--town-mission-east` | Inicia Última baliza por Mercado o Calle Alta. |
-| `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta, 11 = Cenzontle offline, 12 = SVD offline, 13 = Vértice offline). |
+| `--slot=N` | Empieza con el arma de la ranura N (1 = M4A1, 2 = MP5, 3 = 1911, 4 = escopeta, 11 = Cenzontle offline, 12 = SVD offline, 13 = Vértice offline, 14 = Relámpago offline). |
 | `--at=x,z` | Coloca al jugador offline en esa posición (QA visual del mapa). |
 | `--yaw=grados` | Orientación inicial offline (0 mira al norte, 180 al sur). |
 | `--weapon-test` | Prueba automática de ranuras, munición, poses de recarga y alineación de ambas miras. |

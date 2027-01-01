@@ -1,0 +1,33 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" uid="uid://dj4fgvhwevotr" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Relámpago"
+script = ExtResource("1")
+id = "relampago"
+display = "Relámpago"
+role = "Asalto cercano"
+damage = 17.0
+headshot_mult = 1.42
+falloff_range = Vector2(8, 25)
+far_damage = 9.0
+range = 90.0
+rpm = 1000.0
+mag = 30
+reload_time = 1.74
+empty_reload_extra = 0.25
+sprint_recovery = 0.09
+spread_hip = 0.016
+spread_ads = 0.0048
+ads_fov = 63.0
+ads_rate = 8.2
+ads_move_scale = 1.18
+draw_time = 0.21
+recoil_pitch = 0.0185
+recoil_yaw = 0.0053
+recoil_recovery = 12.8
+hip_recoil = 1.29
+recoil_pattern = PackedVector2Array(0.78, -0.25, 0.86, 0.36, 0.96, 0.58, 1.02, 0.33, 1.10, -0.38, 1.14, -0.56, 1.16, 0.28, 1.17, 0.45)
+view_kick = 0.34
+sound_pitch = 1.28

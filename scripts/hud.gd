@@ -1006,7 +1006,7 @@ func _update_help(practicing: bool, team_game: bool) -> void:
 	var message := "F1 Controles"
 	var width := 205.0
 	if help_open:
-		var weapons := "1–4 / Q Cambiar arma" if Net.online and not Net.dedicated else "1–0, -, =, V / Q Cambiar arma"
+		var weapons := "1–4 / Q Cambiar arma" if Net.online and not Net.dedicated else "1–0, -, =, V, N / Q Cambiar arma"
 		if not player.class_slots.is_empty():
 			weapons = "1–%d / Q Cambiar arma" % player.class_slots.size()
 		var pause := "Esc Ajustes" if Net.online else "Esc Pausa"

@@ -16,6 +16,7 @@ const SIERRA_MODEL := preload("res://assets/weapons/sierra.glb")
 const SNIPER_MODEL := preload("res://assets/weapons/francotirador.glb")
 const SVD_MODEL := preload("res://assets/weapons/svd.glb")
 const VERTICE_MODEL := preload("res://assets/weapons/vertice.glb")
+const RELAMPAGO_MODEL := preload("res://assets/weapons/relampago.glb")
 const ARISTA_MODEL := preload("res://assets/weapons/arista90.glb")
 const M4_RELOAD := preload("res://assets/weapons/m4a1_reload_motion.gd")
 const SHOTGUN_RELOAD := preload("res://assets/weapons/escopeta_reload_motion.gd")
@@ -49,6 +50,8 @@ const M4_HIP_POS := Vector3(0.147, -0.122, -0.515)
 const MP5_HIP_RIGHT_OFFSET := 0.0254
 const HIP_AIM_DEPTH := 3.0
 const CONDOR_BARREL_FACE := Vector3(0, 0.032, -0.297)
+const RELAMPAGO_BARREL_FACE := Vector3(0, 0.018, -0.561)
+const FLUSH_COMPENSATOR_MOUNTS := {"condor": CONDOR_BARREL_FACE, "relampago": RELAMPAGO_BARREL_FACE}
 const COMPENSATOR_DEPTH := 0.058
 
 const STEEL := Color("#424950")
@@ -66,6 +69,7 @@ const SHOT_MOTION := {
 	"rifle": Vector3(0.016, 0.024, 0.45),
 	"vertice": Vector3(0.018, 0.029, 0.44),
 	"smg": Vector3(0.010, 0.015, 0.35),
+	"relampago": Vector3(0.011, -0.018, 0.36),
 	"pistol": Vector3(0.014, 0.036, 0.39),
 	"shotgun": Vector3(0.033, 0.062, 0.41),
 	"cenzontle": Vector3(0.030, 0.050, 0.37),
@@ -81,6 +85,7 @@ const DRAW_TURN := {
 	"rifle": Vector3(-0.10, -0.04, 0.08),
 	"vertice": Vector3(-0.11, -0.05, 0.11),
 	"smg": Vector3(-0.07, -0.03, 0.06),
+	"relampago": Vector3(-0.09, -0.07, 0.09),
 	"pistol": Vector3(-0.19, 0.055, -0.11),
 	"shotgun": Vector3(-0.18, 0.09, -0.16),
 	"cenzontle": Vector3(-0.15, 0.08, -0.13),
@@ -122,6 +127,8 @@ const MAG_PATHS := {
 		Vector3(-0.17, -0.29, 0.10), Vector3(0.18, 0.24, -0.31), Vector3(-0.15, -0.14, 0.16)],
 	"vertice": [Vector3(0, -0.087, -0.015), Vector3(-0.17, -0.40, 0.13),
 		Vector3(-0.15, -0.26, 0.055), Vector3(0.26, 0.20, -0.32), Vector3(-0.13, -0.15, 0.19)],
+	"relampago": [Vector3(0, -0.074, 0.020), Vector3(-0.13, -0.34, 0.14),
+		Vector3(-0.12, -0.23, 0.09), Vector3(-0.21, 0.16, -0.22), Vector3(0.12, -0.09, 0.13)],
 	"pistol": [Vector3(0, -0.061, 0.016), Vector3(-0.125, -0.36, 0.16),
 		Vector3(-0.13, -0.23, 0.055), Vector3(-0.19, 0.18, -0.21), Vector3(0.12, -0.09, 0.14)],
 	"condor": [Vector3(0, -0.078, 0.022), Vector3(-0.15, -0.40, 0.15),
@@ -216,6 +223,8 @@ func setup(id: String) -> void:
 		imported_model = SVD_MODEL.instantiate()
 	elif id == "vertice":
 		imported_model = VERTICE_MODEL.instantiate()
+	elif id == "relampago":
+		imported_model = RELAMPAGO_MODEL.instantiate()
 	elif top_mag:
 		imported_model = ARISTA_MODEL.instantiate()
 	elif knife:
@@ -230,13 +239,14 @@ func setup(id: String) -> void:
 		"sniper": _configure_sniper_grips()
 		"svd": _configure_svd_grips()
 		"vertice": _configure_vertice_grips()
+		"relampago": _configure_relampago_grips()
 		"knife": pass
 		"arista": _configure_arista_grips()
 		"condor": _configure_condor_grips()
 		"sierra": _configure_sierra_grips()
 		_: _build_m4()
 	body = _part("Arma", (imported_model.get_node("Cuerpo") as MeshInstance3D).mesh if imported_model else null)
-	if id in ["svd", "vertice"]:
+	if id in ["svd", "vertice", "relampago"]:
 		stock_optic = _part("Mira de serie", (imported_model.get_node("MiraSerie") as MeshInstance3D).mesh, _linear_finish)
 	if knife:
 		imported_model.free()
@@ -305,6 +315,9 @@ func setup(id: String) -> void:
 		flash.position = Vector3(0, 0.028, -0.854)
 	elif weapon_id == "vertice":
 		flash.position = Vector3(0, 0.024, -0.682)
+	elif weapon_id == "relampago":
+		flash.position = RELAMPAGO_BARREL_FACE + Vector3.FORWARD * 0.006
+		flash.pixel_size = 0.00145
 	elif pistol:
 		flash.position = Vector3(0, 0.037, -0.237)
 	elif shotgun:
@@ -354,6 +367,8 @@ func _setup_grip_targets() -> void:
 		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.061, 0.047, -0.192))
 	elif weapon_id == "vertice":
 		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.066, 0.039, -0.230))
+	elif weapon_id == "relampago":
+		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.065, 0.063, 0.101))
 	elif shotgun:
 		moving_grip_target = _grip_marker(mag, "ContactoGuante", Vector3.ZERO)
 	elif pistol:
@@ -420,9 +435,10 @@ func _build_attachment(id: String) -> MeshInstance3D:
 		"compensator":
 			_begin()
 			var muzzle := flash.position + Vector3(0, 0, 0.043)
-			if weapon_id == "condor":
+			if FLUSH_COMPENSATOR_MOUNTS.has(weapon_id):
 				# La boca del GLB se asienta 3 mm dentro de la pieza.
-				muzzle = CONDOR_BARREL_FACE + Vector3.FORWARD * (COMPENSATOR_DEPTH * 0.5 - 0.003)
+				var face: Vector3 = FLUSH_COMPENSATOR_MOUNTS[weapon_id]
+				muzzle = face + Vector3.FORWARD * (COMPENSATOR_DEPTH * 0.5 - 0.003)
 				flash.position = muzzle + Vector3.FORWARD * 0.039
 			_box(muzzle, Vector3(0.050, 0.043, COMPENSATOR_DEPTH), STEEL)
 			_round(muzzle - Vector3(0, 0, 0.030), Vector2(0.025, 0.021), 0.006, EDGE, 0.013)
@@ -438,6 +454,8 @@ func _build_attachment(id: String) -> MeshInstance3D:
 			var mount := Vector3(0.048, 0.015, hand_rest.z - 0.075)
 			if weapon_id == "condor":
 				mount = Vector3(0, -0.025, -0.168)
+			elif weapon_id == "relampago":
+				mount = Vector3(0.065, -0.009, -0.375)
 			elif pistol:
 				mount = Vector3(0.010, -0.019, -0.132)
 			_box(mount, Vector3(0.032, 0.027, 0.065), DARK)
@@ -688,6 +706,16 @@ func _configure_vertice_grips() -> void:
 	rear_sight = Vector3(0, sight_point.y, -0.043)
 
 
+func _configure_relampago_grips() -> void:
+	hand_rest = Vector3(-0.037, -0.104, -0.375)
+	support_angle = Vector3(0.14, -0.17, 0.19)
+	firing_grip = Vector3(0.032, -0.102, 0.058)
+	mag_seat = Vector3(0, -0.174, 0.022)
+	mag_grip = Vector3(-0.039, -0.045, 0.044)
+	sight_point = Vector3(0, 0.117, -0.442)
+	rear_sight = Vector3(0, sight_point.y, 0.026)
+
+
 func _configure_arista_grips() -> void:
 	hand_rest = Vector3(-0.033, -0.056, -0.282)
 	support_angle = Vector3(0.10, -0.10, 0.18)
@@ -848,7 +876,7 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 		_pose_knife(bob, raise_k, sprint, fire_cycle, update_arms)
 		return
 	var aim := smoothstep(0.0, 1.0, ads)
-	var side_reload := smg or weapon_id in ["rifle", "sierra"]
+	var side_reload := smg or weapon_id in ["rifle", "sierra", "relampago"]
 	if reloading and side_reload:
 		aim *= 1.0 - smoothstep(0.0, 0.060, progress)
 	var hip := HIP_POS if not smg else HIP_POS + Vector3(-0.010, 0.009, 0.030)
@@ -858,6 +886,9 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 		hip = M4_HIP_POS
 	elif weapon_id == "vertice":
 		hip = Vector3(0.143, -0.135, -0.475)
+	elif weapon_id == "relampago":
+		hip = Vector3(0.173, -0.140, -0.453)
+		aimed.z = -0.326
 	elif top_mag:
 		hip = Vector3(0.114, -0.143, -0.47)
 		aimed.z = -0.29
@@ -887,6 +918,10 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 	elif pistol:
 		reload_shift = Vector3(0.041, 0.042, -0.022)
 		reload_angles = Vector3(0.14, 0.20, -0.35)
+	if weapon_id == "relampago":
+		# Da espacio bajo el armazón para ver la mano y el cargador.
+		reload_shift = Vector3(0.041, 0.100, -0.154)
+		reload_angles = Vector3(0.13, 0.09, -0.21)
 	position = hip.lerp(aimed, aim) + Vector3(bob.x, bob.y, 0.0) * (1.0 - aim) \
 		+ Vector3(0.0, -0.28 * raise_k, kick * 0.027) + reload_shift * lift
 	if smg:
@@ -932,6 +967,9 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 
 func _sample_arms_animation(aim: float, draw: float, sprint: float, shot: float,
 		reloading: bool, empty_reload: bool, reload_progress: float) -> void:
+	if weapon_id == "relampago":
+		_pose_relampago_arms(reloading, empty_reload, reload_progress)
+		return
 	# Los huesos se animan en Blender. El progreso del juego determina el fotograma.
 	var clip := &"Apuntar"
 	var phase := aim
@@ -950,6 +988,21 @@ func _sample_arms_animation(aim: float, draw: float, sprint: float, shot: float,
 	if weapon_id != "rifle":
 		clip = StringName(weapon_id + "_" + String(clip))
 	arms.sample(self, clip, phase)
+
+
+func _pose_relampago_arms(reloading: bool, empty_reload: bool, phase: float) -> void:
+	var support := hand_rest
+	if reloading:
+		var magazine_weight := smoothstep(0.04, _reload_grab_time(), phase) \
+			* (1.0 - smoothstep(_reload_seat_time(), 0.75, phase))
+		support = support.lerp(mag.transform * mag_grip, magazine_weight)
+		if empty_reload:
+			var handle_weight := smoothstep(0.70, 0.80, phase) * (1.0 - smoothstep(0.88, 0.98, phase))
+			support = support.lerp(_grip_in_viewmodel(moving_grip_target).origin, handle_weight)
+			# Despeja el costado al acercar y retirar la muñeca.
+			support.x -= 0.11 * handle_weight * (1.0 - handle_weight)
+	var left_elbow := Vector3(-0.235, -0.293, 0.104) + (support - hand_rest) * 0.32
+	arms.sample_contacts(self, support, left_elbow, firing_grip, Vector3(0.17, -0.30, 0.28))
 
 
 func _pose_knife(bob: Vector2, raise_k: float, sprint: float, cycle: float, update_arms: bool) -> void:

@@ -96,7 +96,7 @@ const SPRINT_SECONDS := Classes.Bonuses.BASE_SPRINT_SECONDS
 const STAMINA_RECOVERY := 3.5
 const STAMINA_DELAY := Classes.Bonuses.BASE_STAMINA_DELAY
 const SLOT_ACTIONS := ["slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "slot_7",
-	"slot_8", "slot_9", "slot_10", "slot_11", "slot_12", "slot_13"]
+	"slot_8", "slot_9", "slot_10", "slot_11", "slot_12", "slot_13", "slot_14"]
 
 var stamina := 1.0
 var stamina_wait := 0.0
@@ -951,6 +951,9 @@ func eject_case() -> void:
 			size = Vector3(0.83, 0.78, 0.83)
 		"smg", "arista":
 			size = Vector3(0.83, 0.80, 0.83)
+		"relampago":
+			port = Vector3(0.050, 0.038, -0.324)
+			size = Vector3(0.75, 0.78, 0.75)
 		"shotgun", "cenzontle":
 			size = Vector3(1.48, 1.58, 1.48)
 		"sniper":

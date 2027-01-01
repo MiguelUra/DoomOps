@@ -11,7 +11,7 @@ const Grenade := preload("res://scripts/grenade.gd")
 const HitHistory := preload("res://scripts/online/hit_history.gd")
 const ADMISSION_SECONDS := 45.0
 const RESPAWN_SECONDS := 3.0
-const ARMORY_PROTOCOL := 4
+const ARMORY_PROTOCOL := 5
 
 signal equipment_changed(id: int)
 signal shot_received(id: int, suppressed: bool, radar: bool)

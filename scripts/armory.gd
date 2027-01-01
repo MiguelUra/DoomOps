@@ -16,6 +16,7 @@ const OPTIC_MOUNTS := {
 	"sierra": Vector3(0.0, 0.100, -0.177),
 	"svd": Vector3(0.0, 0.079, -0.236),
 	"vertice": Vector3(0.0, 0.081, -0.231),
+	"relampago": Vector3(0.0, 0.086, -0.182),
 }
 const OPTIC_RISERS := {"smg": 0.045, "ak": 0.065, "arista": 0.077, "sierra": 0.056}
 const GRIP_MOUNTS := {
@@ -28,16 +29,17 @@ const SUPPRESSOR_MOUNTS := {
 	"rifle": Vector3(0.0, 0.018, -0.896),
 	"smg": Vector3(0.0, 0.018, -0.565),
 	"svd": Vector3(0.0, 0.028, -1.106),
+	"relampago": Vector3(0.0, 0.018, -0.558),
 }
 const PARTS := {
 	"iron": {"slot": "optic", "label": "Hierro original", "weapons": ["rifle"],
 		"mesh": "Alza", "rear": Vector3(0, 0.090, -0.104), "front": Vector3(0, 0.090, -0.644)},
-	"red_dot": {"slot": "optic", "label": "Punto rojo", "weapons": ["rifle", "smg", "ak", "arista", "sierra", "vertice"],
+	"red_dot": {"slot": "optic", "label": "Punto rojo", "weapons": ["rifle", "smg", "ak", "arista", "sierra", "vertice", "relampago"],
 		"mesh": "PuntoRojo", "center": Vector3(0, 0.042, -0.044), "rear_z": 0.038},
 	"reflex": {"slot": "optic", "label": "Réflex de anillo",
-		"weapons": ["rifle", "smg", "ak", "arista", "sierra", "shotgun", "cenzontle", "vertice"],
+		"weapons": ["rifle", "smg", "ak", "arista", "sierra", "shotgun", "cenzontle", "vertice", "relampago"],
 		"mesh": "Reflex", "center": Vector3(0, 0.034, -0.019), "rear_z": 0.025},
-	"holographic": {"slot": "optic", "label": "Holográfica de ventana ancha", "weapons": ["rifle", "smg", "vertice"],
+	"holographic": {"slot": "optic", "label": "Holográfica de ventana ancha", "weapons": ["rifle", "smg", "vertice", "relampago"],
 		"mesh": "Holografica", "center": Vector3(0, 0.045, -0.018), "rear_z": 0.023,
 		"reticle_color": Color("#ff4a39"), "border": "HolograficaBorde"},
 	"micro": {"slot": "optic", "label": "Punto rojo compacto", "weapons": ["pistol", "condor"],
@@ -52,7 +54,7 @@ const PARTS := {
 	"compensator": {"slot": "muzzle", "label": "Compensador", "cost": 1,
 		"effect": {"recoil_pitch": 0.78, "recoil_yaw": 0.78, "view_kick": 0.78}},
 	"suppressor": {"slot": "muzzle", "label": "Silenciador", "cost": 1,
-		"weapons": ["rifle", "smg", "svd"], "mesh": "Silenciador",
+		"weapons": ["rifle", "smg", "svd", "relampago"], "mesh": "Silenciador",
 		"effect": {"suppressed": true, "ads_rate": 0.88}},
 	"choke": {"slot": "muzzle", "label": "Choke", "cost": 1,
 		"weapons": ["shotgun", "cenzontle"], "effect": {"spread_hip": 0.73, "spread_ads": 0.73},
