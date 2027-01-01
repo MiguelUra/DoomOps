@@ -49,7 +49,7 @@ const HIP_POS := Vector3(0.118, -0.126, -0.55)
 const M4_HIP_POS := Vector3(0.147, -0.122, -0.515)
 const MP5_HIP_RIGHT_OFFSET := 0.0254
 const HIP_AIM_DEPTH := 3.0
-const CONDOR_BARREL_FACE := Vector3(0, 0.032, -0.297)
+const CONDOR_BARREL_FACE := Vector3(0, 0.035, -0.320)
 const RELAMPAGO_BARREL_FACE := Vector3(0, 0.018, -0.561)
 const FLUSH_COMPENSATOR_MOUNTS := {"condor": CONDOR_BARREL_FACE, "relampago": RELAMPAGO_BARREL_FACE}
 const COMPENSATOR_DEPTH := 0.058
@@ -246,7 +246,7 @@ func setup(id: String) -> void:
 		"sierra": _configure_sierra_grips()
 		_: _build_m4()
 	body = _part("Arma", (imported_model.get_node("Cuerpo") as MeshInstance3D).mesh if imported_model else null)
-	if id in ["svd", "vertice", "relampago"]:
+	if id in ["svd", "vertice", "relampago", "condor"]:
 		stock_optic = _part("Mira de serie", (imported_model.get_node("MiraSerie") as MeshInstance3D).mesh, _linear_finish)
 	if knife:
 		imported_model.free()
@@ -286,6 +286,8 @@ func setup(id: String) -> void:
 	if not imported_model:
 		_box(Vector3(0.0, 0.052, 0.023), Vector3(0.057, 0.012, 0.022), DARK)
 	bolt = _part("PiezaMovil", (imported_model.get_node("PiezaMovil") as MeshInstance3D).mesh if imported_model else null)
+	if id == "condor":
+		stock_optic.reparent(bolt, false)
 	mag.material_override = body.material_override
 	bolt.material_override = body.material_override
 	if id == "pistol":
@@ -453,7 +455,7 @@ func _build_attachment(id: String) -> MeshInstance3D:
 			_begin()
 			var mount := Vector3(0.048, 0.015, hand_rest.z - 0.075)
 			if weapon_id == "condor":
-				mount = Vector3(0, -0.025, -0.168)
+				mount = Vector3(0, -0.037, -0.198)
 			elif weapon_id == "relampago":
 				mount = Vector3(0.065, -0.009, -0.375)
 			elif pistol:
@@ -730,8 +732,8 @@ func _configure_condor_grips() -> void:
 	hand_rest = PISTOL_SUPPORT + Vector3(-0.003, 0, -0.004)
 	mag_seat = Vector3(0, -0.034, 0.012)
 	mag_grip = Vector3(-0.035, -0.064, 0.003)
-	rear_sight = Vector3(0, 0.082, 0.029)
-	sight_point = Vector3(0, 0.082, -0.260)
+	rear_sight = Vector3(0, 0.083, 0.029)
+	sight_point = Vector3(0, 0.083, -0.277)
 
 
 func _configure_sierra_grips() -> void:
