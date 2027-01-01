@@ -66,7 +66,7 @@ Se verificaron ocho casos del coordinador con Python y pasaron 177 comprobacione
 
 ## Paquetes Windows y VPS de 8c9b4b7
 
-Los ZIP se generaron desde [8c9b4b7](https://github.com/MiguelUra/DoomOps/commit/8c9b4b7ac0e5f982ebd597b946c744ac5082d4b4) con Godot 4.7.2 estable. Están en `build/online/8c9b4b7` junto con `SHA256SUMS.txt`. Se verificó el contenido de ambos ZIP y sus sumas SHA-256.
+Los ZIP se generaron desde [8c9b4b7](https://github.com/MiguelUra/DoomOps/commit/8c9b4b7ac0e1edcf7ff59ec428dce6135d8b1fc7) con Godot 4.7.2 estable. Están en `build/online/8c9b4b7` junto con `SHA256SUMS.txt`. Se verificó el contenido de ambos ZIP y sus sumas SHA-256.
 
 - `DoomOps-Cliente-Windows-8c9b4b7.zip` incluye `DoomOps.exe` y `DoomOps.pck` para Windows x64.
 - `DoomOps-Servidor-8c9b4b7.zip` incluye `lobby.py`, `doomops.pck`, el runtime estándar de Godot para Windows x64 y su lanzador de consola, `config.windows.example.json` e instrucciones en `Actualizar-VPS.txt`. Verificado el SHA-512 del archivo oficial del runtime antes de extraer los ejecutables. El coordinador requiere Python 3.10 o posterior.
