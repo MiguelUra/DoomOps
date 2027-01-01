@@ -27,6 +27,22 @@ La escopeta lanza ocho perdigones en un grupo centrado. Al apuntar, la apertura 
 
 ## Rediseño de la Cóndor 50 en FreeCAD
 
+### Diseño vigente
+
+La revisión parte de las proporciones de las cuatro referencias de Miguel. El perfil superior tiene un frontal trapezoidal largo, de aproximadamente tres quintos del conjunto superior, y una corredera trasera corta con estrías rebajadas. Una franja inferior continua une las dos masas. El guardamonte es compacto y la empuñadura de grafito baja casi recta hasta la base, con el talón del cargador al ras. El acabado combina planos de acero satinado, un rebaje lateral oscuro y puntos de mira ámbar.
+
+Se compararon las siluetas con la misma cámara ortográfica. En la malla del cuerpo, la relación de ancho a alto del perfil pasó de 2,08 a 1,73. La fuente editable sigue en `art_source/condor50/condor50.FCStd`, con su copia en Blender. El GLB vigente contiene 1.928 triángulos en cinco mallas.
+
+En primera persona se bajó y alejó ligeramente la pose de cadera, se redujo el giro lateral visual del tiro y se dejó espacio debajo del arma durante los cambios de cargador. La ficha de combate conserva 51 de daño, 250 disparos por minuto, 7 cartuchos de serie y 9 con ampliado. La recarga parcial tarda 1,79 s y la vacía 2,00 s. Se ajustaron a la nueva geometría la mira de serie, el punto rojo compacto, el compensador, el láser y la salida visual de casquillos.
+
+[[Capturas/condor-anterior-perfil.jpg|Perfil anterior]] · [[Capturas/condor-revision-perfil.jpg|Perfil revisado]] · [[Capturas/condor-revision-trescuartos.jpg|Vista de tres cuartos]] · [[Capturas/condor-revision-armero.jpg|Modelo con accesorios en el armero]] · [[Capturas/condor-revision-cadera.jpg|Vista de cadera]] · [[Capturas/condor-revision-recarga.jpg|Recarga parcial]]
+
+Se verificaron 38 controles con renderizado en el Campo de tiro y el editor de clases. Se disparó de serie y con punto rojo y compensador, y se comprobaron ambas recargas, la corredera, el láser y el cargador ampliado. Pasaron también las 189 comprobaciones del arsenal en una copia recién importada. La ficha de combate coincide byte por byte con la anterior. Quedan pendientes la evaluación del jugador y la comprobación en Windows.
+
+### Primera revisión en FreeCAD · 3e12645
+
+La primera revisión se verificó en Godot, pero Miguel rechazó su proporción: la empuñadura se veía corta y el volumen superior se leía como dos bloques separados. Las capturas de esa versión se conservan como referencia histórica.
+
 Modelo exterior de pistola pesada para la estética 2.5D de DoomOps, con frontal largo y facetado, corredera estriada, acero satinado, empuñadura de grafito y puntos de mira ámbar. Se equipa con **9** en el arsenal libre o en **Editor de clases → Secundaria → Pistolas**. La fuente es `art_source/condor50/condor50.FCStd`. En la misma carpeta quedan la copia editable en Blender y el script de modelado. El GLB del juego tiene 2.210 triángulos en cinco mallas.
 
 La ficha `condor50.tres` conserva los valores anteriores, incluidos 51 de daño, 250 disparos por minuto, 7 cartuchos y los tiempos base de 1,79 s en recarga parcial y 2,00 s desde vacío. El cargador ampliado conserva su capacidad de 9. Se mantuvieron las trayectorias de recarga y los clips de manos. El alza de serie sigue la corredera y deja su sitio al punto rojo compacto. Se ajustó la boca del compensador al nuevo frontal y se montó el láser en el riel inferior.

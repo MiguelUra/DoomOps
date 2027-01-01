@@ -29,6 +29,8 @@ Godot 4.7.2 pasó 11 comprobaciones con renderizado en el editor y en el Campo d
 
 Tras sustituir el modelo por la versión de FreeCAD, se repitieron las verificaciones de las monturas y las recargas en Godot 4.7.2 en macOS. Pasaron 34 comprobaciones con renderizado y 189 de regresión del arsenal. Se comprobó que la ficha de la Cóndor 50 seguía idéntica y que cada accesorio conservaba su efecto. [[Arsenal y clases#Rediseño de la Cóndor 50 en FreeCAD|Resultados y capturas del modelo vigente]]
 
+La segunda revisión corrigió las proporciones según las fotos de Miguel. Se compararon los dos perfiles con la misma cámara. En Godot 4.7.2 pasaron 38 controles con renderizado y las 189 comprobaciones del arsenal en una copia recién importada. [[Arsenal y clases#Diseño vigente|Proporciones, capturas y pruebas vigentes de la Cóndor 50]]
+
 ## Clasificación de la Arista 90
 
 La Arista 90 figura en **Clases → Principal → Subfusiles** junto a la MP5. La prueba de Godot comprobó que se puede seleccionar su tarjeta y que el visor actualiza la categoría y el modelo. Pasaron las 177 comprobaciones del arsenal.
