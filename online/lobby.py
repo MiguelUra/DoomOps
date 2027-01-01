@@ -15,9 +15,11 @@ from pathlib import Path
 CAPACITY = 12
 LEASE = 12
 VOTE_SECONDS = 15
+DEFAULT_PUBLIC_MAX_QUALITY = 240
 TEAM_MODES = ("duel", "zone")
 FREE_FOR_ALL = "ffa"
 MODES = TEAM_MODES + (FREE_FOR_ALL,)
+ANY_MODE = "any"
 MAPS = ("pueblo", "colonial", "orbital")
 PROBE_PREFIX = b"DOOMOPS1"
 
@@ -50,6 +52,7 @@ def balanced_teams(ratings):
 class Lobby:
     def __init__(self, config):
         self.config = config
+        self.public_max_quality = config.get("public_max_quality", DEFAULT_PUBLIC_MAX_QUALITY)
         self.data = Path(config["data"]).resolve()
         self.data.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.data / "ratings.sqlite3", check_same_thread=False)
@@ -94,7 +97,7 @@ class Lobby:
         if room["phase"] == "vote":
             room["deadline"] = max(room["deadline"], time.monotonic() + 5)
 
-    def new_room(self, members, public, map_id="pueblo", mode="duel"):
+    def new_room(self, members, public, map_id="pueblo", mode="duel", search_mode=ANY_MODE):
         key = secrets.token_hex(4).upper()
         while key in self.rooms:
             key = secrets.token_hex(4).upper()
@@ -105,11 +108,16 @@ class Lobby:
         if public:
             room["phase"] = "vote"
             room["deadline"] = time.monotonic() + VOTE_SECONDS
+            room["search_mode"] = search_mode
             first = self.vote_rotation % len(MAPS)
-            modes = MODES if all(self.players[token].get("ffa") for token in members) else TEAM_MODES
-            mode = (self.vote_rotation // len(MAPS)) % len(modes)
-            room["choices"] = [(MAPS[first], modes[mode]),
-                               (MAPS[(first + 1) % len(MAPS)], modes[(mode + 1) % len(modes)])]
+            if search_mode == ANY_MODE:
+                modes = MODES if all(self.players[token].get("ffa") for token in members) else TEAM_MODES
+                index = (self.vote_rotation // len(MAPS)) % len(modes)
+                first_mode, second_mode = modes[index], modes[(index + 1) % len(modes)]
+            else:
+                first_mode = second_mode = search_mode
+            room["choices"] = [(MAPS[first], first_mode),
+                               (MAPS[(first + 1) % len(MAPS)], second_mode)]
             self.vote_rotation += 1
         self.rooms[key] = room
         for token in members:
@@ -123,6 +131,45 @@ class Lobby:
             if player and player.get("room") == room["key"]:
                 player.pop("room", None)
                 self.queue.append(token)
+
+    def search_mode(self, token):
+        return self.players[token].get("search_mode", ANY_MODE)
+
+    def accepts_modes(self, token, modes):
+        search_mode = self.search_mode(token)
+        return (FREE_FOR_ALL not in modes or self.players[token].get("ffa", False)) and (
+            search_mode == ANY_MODE or modes == {search_mode}
+        )
+
+    def next_public_group(self, eligible, now):
+        def queued_at(token):
+            return self.players[token]["queued_at"]
+
+        candidates = []
+        for mode in MODES + (ANY_MODE,):
+            requested = [token for token in eligible if self.search_mode(token) == mode]
+            if not requested:
+                continue
+            compatible = requested if mode == ANY_MODE else [
+                token for token in eligible if self.accepts_modes(token, {mode})
+            ]
+            count = min(CAPACITY, len(compatible))
+            if mode != FREE_FOR_ALL:
+                count -= count % 2
+            if count < self.config["public_min"]:
+                continue
+            members = compatible[:count]
+            # Incluye a quien lleva más tiempo pidiendo este modo, incluso al llenar con comodines.
+            oldest = min(requested, key=queued_at)
+            if oldest not in members:
+                members[-1] = oldest
+            if count < CAPACITY and now - min(map(queued_at, members)) < 10:
+                continue
+            candidates.append((queued_at(oldest), mode, members))
+        if not candidates:
+            return None
+        _, mode, members = min(candidates, key=lambda group: group[0])
+        return mode, members
 
     def match_port(self):
         occupied = {room.get("port") for room in self.rooms.values()}
@@ -226,30 +273,30 @@ class Lobby:
         # Calidad de ruta primero. Con más espera se amplía el margen hasta el techo.
         eligible = [
             token for token in self.queue if self.players[token]["quality"]
-            <= min(240, 110 + 3 * (now - self.players[token]["queued_at"]))
+            <= min(self.public_max_quality, 110 + 3 * (now - self.players[token]["queued_at"]))
         ]
         eligible.sort(key=lambda token: (self.players[token]["quality"], self.players[token]["queued_at"]))
         for room in self.rooms.values():
             if room["phase"] != "vote" or room["deadline"] - now < 5:
                 continue
-            # Admitir parejas durante la votación conserva grupos pares y les da tiempo de votar.
-            offers_ffa = any(mode == FREE_FOR_ALL for _, mode in room["choices"])
-            compatible = [token for token in eligible if not offers_ffa or self.players[token].get("ffa")]
+            offered = {mode for _, mode in room["choices"]}
+            compatible = [token for token in eligible if self.accepts_modes(token, offered)]
             available = min(CAPACITY - len(room["members"]), len(compatible))
-            if (len(room["members"]) + available) % 2:
+            if offered.intersection(TEAM_MODES) and (len(room["members"]) + available) % 2:
                 available = max(0, available - 1)
             for token in compatible[:available]:
                 eligible.remove(token)
                 self.queue.remove(token)
                 self.players[token]["room"] = room["key"]
                 room["members"].append(token)
-        count = min(CAPACITY, len(eligible)) // 2 * 2
-        if count < self.config["public_min"] or not self.match_port():
+        if not self.match_port():
             return
-        if count < CAPACITY and now - min(self.players[token]["queued_at"] for token in eligible) < 10:
+        group = self.next_public_group(eligible, now)
+        if group is None:
             return
-        self.new_room(eligible[:count], True)
-        for token in eligible[:count]:
+        mode, members = group
+        self.new_room(members, True, search_mode=mode)
+        for token in members:
             self.queue.remove(token)
 
     def dispatch(self, path, token, value):
@@ -291,13 +338,23 @@ class Lobby:
                 self.players[token]["room"] = target["key"]
                 room = target
             else:
+                search_mode = value.get("mode", ANY_MODE)
+                supports_ffa = value.get("ffa") is True
+                if search_mode not in MODES + (ANY_MODE,):
+                    raise RequestError("Elige un modo disponible para buscar partida.")
+                if search_mode == FREE_FOR_ALL and not supports_ffa:
+                    raise RequestError("Actualiza DoomOps para jugar Todos contra todos.")
                 ping, jitter, loss = (value.get(field) for field in ("ping", "jitter", "loss"))
-                if (not all(type(x) in (int, float) and 0 <= x <= 1000 for x in (ping, jitter, loss))
-                        or loss > 40 or ping + jitter * 0.5 + loss > 240):
+                if not all(type(x) in (int, float) and 0 <= x <= 1000 for x in (ping, jitter, loss)) or loss > 40:
                     raise RequestError("La conexión al servidor es inestable o demasiado lenta.")
+                quality = ping + 0.5 * jitter + loss
+                if quality > self.public_max_quality:
+                    raise RequestError(
+                        f"La conexión supera el límite de la búsqueda pública ({quality:.0f} de {self.public_max_quality} puntos)."
+                    )
                 self.players[token].update(
-                    ping=ping, quality=ping + 0.5 * jitter + loss, queued_at=time.monotonic(),
-                    ffa=value.get("ffa") is True
+                    ping=ping, quality=quality, queued_at=time.monotonic(),
+                    ffa=supports_ffa, search_mode=search_mode,
                 )
                 self.queue.append(token)
         else:
@@ -307,13 +364,18 @@ class Lobby:
     def status(self, token, room):
         if not room:
             if token in self.queue:
-                return {"state": "queue", "ping": self.players[token]["ping"], "waiting": len(self.queue)}
+                mode = self.search_mode(token)
+                waiting = len(self.queue) if mode == ANY_MODE else sum(
+                    self.accepts_modes(other, {mode}) for other in self.queue
+                )
+                return {"state": "queue", "mode": mode, "ping": self.players[token]["ping"], "waiting": waiting}
             return {"state": "idle"}
         response = {"state": room["phase"], "count": len(room["members"])}
         if room["phase"] == "private":
             response.update(code=room["key"], owner=room["owner"] == token, map=room["map"], mode=room["mode"])
         elif room["phase"] == "vote":
-            response.update(choices=room["choices"], vote=room["votes"].get(token, -1),
+            response.update(choices=room["choices"], mode=room.get("search_mode", ANY_MODE),
+                            vote=room["votes"].get(token, -1),
                             seconds=max(0, int(room["deadline"] - time.monotonic() + 1)))
         else:
             response.update(host=self.config["public_host"], port=room["port"], ticket=room["tickets"][token])
@@ -328,7 +390,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/v1/health":
             self.reply(200, {"ok": True, "host": self.server.lobby.config["public_host"],
-                             "probe_port": self.server.lobby.config["probe_port"]})
+                             "probe_port": self.server.lobby.config["probe_port"],
+                             "queue_modes": MODES})
         else:
             self.reply(404, {"error": "Ruta desconocida."})
 
@@ -393,8 +456,11 @@ def main():
     config.setdefault("first_port", 7777)
     config.setdefault("matches", 4)
     config.setdefault("public_min", 4)
+    config.setdefault("public_max_quality", DEFAULT_PUBLIC_MAX_QUALITY)
     if config["public_min"] not in range(2, CAPACITY + 1, 2):
         parser.error("public_min debe ser par, entre 2 y 12")
+    if type(config["public_max_quality"]) is not int or config["public_max_quality"] <= 0:
+        parser.error("public_max_quality debe ser un entero positivo")
     if (config["matches"] < 1 or config["first_port"] < 1
             or config["first_port"] + config["matches"] > 65536
             or config["probe_port"] in range(config["first_port"], config["first_port"] + config["matches"])):

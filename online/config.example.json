@@ -6,6 +6,7 @@
   "first_port": 7777,
   "matches": 4,
   "public_min": 4,
+  "public_max_quality": 240,
   "game": "/opt/doomops/godot",
   "pack": "/opt/doomops/doomops.pck",
   "data": "/var/lib/doomops"

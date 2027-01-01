@@ -9,6 +9,7 @@ const FreeForAll := preload("res://scripts/free_for_all.gd")
 const MODES := ["duel", "zone", FreeForAll.ID]
 const MAP_NAMES := ["Santa Jacinta", "Zona Colonial", "Estación Espacial"]
 const MODE_NAMES := ["Duelo", "Zona Rotatoria", FreeForAll.TITLE]
+const ANY_MODE := "any"
 const EDGE_MARGIN := 24
 const PANEL_WIDTH := 650
 const PANEL_PADDING := 22.0
@@ -17,6 +18,7 @@ var endpoint: LineEdit
 var code: LineEdit
 var map_pick: OptionButton
 var mode_pick: OptionButton
+var queue_mode_pick: OptionButton
 var status: Label
 var lobby: VBoxContainer
 var setup: VBoxContainer
@@ -87,7 +89,8 @@ func _ready() -> void:
 	endpoint.text = Online.endpoint
 	UI.section_rule(setup)
 	UI.text(setup, "Partida pública", 21)
-	_button(setup, "Buscar partida", func(): _act("/queue"), true)
+	queue_mode_pick = _picker(setup, "Modo de búsqueda", ["Cualquier modo"] + MODE_NAMES)
+	_button(setup, "Buscar partida", _search, true)
 	UI.section_rule(setup)
 	UI.text(setup, "Sala privada", 21)
 	var options := HBoxContainer.new()
@@ -155,7 +158,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if not event.is_action_pressed("pause") and not event.is_action_pressed("ui_cancel"):
 		return
-	if map_pick.get_popup().visible or mode_pick.get_popup().visible:
+	if map_pick.get_popup().visible or mode_pick.get_popup().visible or queue_mode_pick.get_popup().visible:
 		return
 	get_viewport().set_input_as_handled()
 	_leave()
@@ -205,6 +208,11 @@ func _join_room() -> void:
 		code.grab_focus()
 		return
 	_act("/join", {"code": entered_code.to_upper(), "ffa": true})
+
+
+func _search() -> void:
+	var mode: String = ANY_MODE if queue_mode_pick.selected <= 0 else MODES[queue_mode_pick.selected - 1]
+	_act("/queue", {"mode": mode})
 
 
 func _open_classes() -> void:
@@ -326,9 +334,14 @@ func _prepare_action(route: String, data: Dictionary) -> Dictionary:
 	var service := await Online.request("/health", {}, true)
 	if service.has("error") or _leave_queued:
 		return service
+	var mode: String = data.get("mode", ANY_MODE)
+	var supported: Variant = service.get("queue_modes", [])
+	if mode != ANY_MODE and (not supported is Array or not supported.has(mode)):
+		return {"error": "Este servidor todavía no admite búsquedas por el modo seleccionado."}
 	var measured := await Online.measure_connection(str(service.host), int(service.probe_port))
 	if not measured.has("error"):
 		measured["ffa"] = true
+		measured["mode"] = mode
 	return measured
 
 
@@ -352,7 +365,8 @@ func _apply(response: Dictionary) -> void:
 			if state_changed and is_visible_in_tree():
 				endpoint.grab_focus()
 		"queue":
-			status.text = "Buscando partida · %d ms · %d en cola" % [response.ping, response.waiting]
+			status.text = "Buscando %s · %d ms · %d en cola" % [
+				_mode_title(response.get("mode", ANY_MODE)), response.ping, response.waiting]
 			leave_button.text = "Cancelar búsqueda"
 			if state_changed and is_visible_in_tree():
 				leave_button.grab_focus()
@@ -411,7 +425,9 @@ func _copy_room_code() -> void:
 func _update_vote(response: Dictionary, state_changed: bool) -> void:
 	var choices: Array = response.choices
 	_vote = int(response.vote)
-	status.text = "Vota mapa y modo · %d jugadores · %d s" % [response.count, response.seconds]
+	var mode: String = response.get("mode", ANY_MODE)
+	var prompt := "Vota mapa y modo" if mode == ANY_MODE else "%s · Vota el mapa" % _mode_title(mode)
+	status.text = "%s · %d jugadores · %d s" % [prompt, response.count, response.seconds]
 	leave_button.text = "Salir de la votación"
 	var move_focus := state_changed
 	while _vote_buttons.size() > choices.size():
@@ -426,7 +442,8 @@ func _update_vote(response: Dictionary, state_changed: bool) -> void:
 			_vote_buttons.append(added)
 		var pair: Array = choices[index]
 		var button := _vote_buttons[index]
-		button.text = ("✓ " if index == _vote else "") + _title(pair[0], pair[1])
+		var choice_title := _title(pair[0], pair[1]) if mode == ANY_MODE else _map_title(pair[0])
+		button.text = ("✓ " if index == _vote else "") + choice_title
 		button.set_pressed_no_signal(index == _vote)
 	if move_focus and is_visible_in_tree():
 		if _vote_buttons.is_empty():
@@ -442,8 +459,16 @@ func _cast_vote(index: int) -> void:
 
 
 func _title(map_id: String, mode: String) -> String:
+	return _map_title(map_id) + " · " + _mode_title(mode)
+
+
+func _map_title(map_id: String) -> String:
 	var map_index: int = MAPS.find(map_id)
+	return MAP_NAMES[map_index] if map_index >= 0 else map_id
+
+
+func _mode_title(mode: String) -> String:
+	if mode == ANY_MODE:
+		return "cualquier modo"
 	var mode_index: int = MODES.find(mode)
-	var map_title: String = MAP_NAMES[map_index] if map_index >= 0 else map_id
-	var mode_title: String = MODE_NAMES[mode_index] if mode_index >= 0 else mode
-	return map_title + " · " + mode_title
+	return MODE_NAMES[mode_index] if mode_index >= 0 else mode
