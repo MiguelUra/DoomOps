@@ -1,0 +1,33 @@
+[gd_resource type="Resource" format=3]
+
+[ext_resource type="Script" uid="uid://dj4fgvhwevotr" path="res://scripts/weapon_data.gd" id="1"]
+
+[resource]
+resource_name = "Quiebre"
+script = ExtResource("1")
+id = "quiebre"
+display = "Quiebre"
+role = "Presión a corta distancia"
+damage = 24.0
+headshot_mult = 1.42
+falloff_range = Vector2(12, 31)
+far_damage = 12.0
+range = 105.0
+rpm = 700.0
+mag = 25
+reload_time = 1.88
+empty_reload_extra = 0.23
+sprint_recovery = 0.12
+spread_hip = 0.018
+spread_ads = 0.0047
+ads_fov = 61.0
+ads_rate = 6.9
+ads_move_scale = 1.08
+draw_time = 0.29
+recoil_pitch = 0.022
+recoil_yaw = 0.004
+recoil_recovery = 12.5
+hip_recoil = 1.24
+recoil_pattern = PackedVector2Array(0.82, 0.19, 0.91, 0.31, 0.99, -0.26, 1.04, -0.44, 1.08, 0.16, 1.12, 0.40, 1.06, -0.23)
+view_kick = 0.43
+sound_pitch = 1.05

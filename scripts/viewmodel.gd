@@ -17,6 +17,7 @@ const SNIPER_MODEL := preload("res://assets/weapons/francotirador.glb")
 const SVD_MODEL := preload("res://assets/weapons/svd.glb")
 const VERTICE_MODEL := preload("res://assets/weapons/vertice.glb")
 const RELAMPAGO_MODEL := preload("res://assets/weapons/relampago.glb")
+const QUIEBRE_MODEL := preload("res://assets/weapons/quiebre.glb")
 const ARISTA_MODEL := preload("res://assets/weapons/arista90.glb")
 const M4_RELOAD := preload("res://assets/weapons/m4a1_reload_motion.gd")
 const SHOTGUN_RELOAD := preload("res://assets/weapons/escopeta_reload_motion.gd")
@@ -51,7 +52,10 @@ const MP5_HIP_RIGHT_OFFSET := 0.0254
 const HIP_AIM_DEPTH := 3.0
 const CONDOR_BARREL_FACE := Vector3(0, 0.039, -0.3255)
 const RELAMPAGO_BARREL_FACE := Vector3(0, 0.018, -0.561)
-const FLUSH_COMPENSATOR_MOUNTS := {"condor": CONDOR_BARREL_FACE, "relampago": RELAMPAGO_BARREL_FACE}
+const QUIEBRE_BARREL_FACE := Vector3(0, 0.011, -0.595)
+const FLUSH_COMPENSATOR_MOUNTS := {
+	"condor": CONDOR_BARREL_FACE, "relampago": RELAMPAGO_BARREL_FACE, "quiebre": QUIEBRE_BARREL_FACE,
+}
 const COMPENSATOR_DEPTH := 0.058
 
 const STEEL := Color("#424950")
@@ -70,6 +74,7 @@ const SHOT_MOTION := {
 	"vertice": Vector3(0.018, 0.029, 0.44),
 	"smg": Vector3(0.010, 0.015, 0.35),
 	"relampago": Vector3(0.011, -0.018, 0.36),
+	"quiebre": Vector3(0.017, 0.013, 0.45),
 	"pistol": Vector3(0.014, 0.036, 0.39),
 	"shotgun": Vector3(0.033, 0.062, 0.41),
 	"cenzontle": Vector3(0.030, 0.050, 0.37),
@@ -86,6 +91,7 @@ const DRAW_TURN := {
 	"vertice": Vector3(-0.11, -0.05, 0.11),
 	"smg": Vector3(-0.07, -0.03, 0.06),
 	"relampago": Vector3(-0.09, -0.07, 0.09),
+	"quiebre": Vector3(-0.11, -0.04, 0.10),
 	"pistol": Vector3(-0.19, 0.055, -0.11),
 	"shotgun": Vector3(-0.18, 0.09, -0.16),
 	"cenzontle": Vector3(-0.15, 0.08, -0.13),
@@ -129,6 +135,8 @@ const MAG_PATHS := {
 		Vector3(-0.15, -0.26, 0.055), Vector3(0.26, 0.20, -0.32), Vector3(-0.13, -0.15, 0.19)],
 	"relampago": [Vector3(0, -0.074, 0.020), Vector3(-0.13, -0.34, 0.14),
 		Vector3(-0.12, -0.23, 0.09), Vector3(-0.21, 0.16, -0.22), Vector3(0.12, -0.09, 0.13)],
+	"quiebre": [Vector3(0, -0.086, 0.029), Vector3(-0.14, -0.31, 0.13),
+		Vector3(-0.15, -0.24, 0.10), Vector3(-0.20, 0.15, -0.27), Vector3(0.18, -0.09, 0.14)],
 	"pistol": [Vector3(0, -0.061, 0.016), Vector3(-0.125, -0.36, 0.16),
 		Vector3(-0.13, -0.23, 0.055), Vector3(-0.19, 0.18, -0.21), Vector3(0.12, -0.09, 0.14)],
 	"condor": [Vector3(0, -0.078, 0.022), Vector3(-0.15, -0.40, 0.15),
@@ -225,6 +233,8 @@ func setup(id: String) -> void:
 		imported_model = VERTICE_MODEL.instantiate()
 	elif id == "relampago":
 		imported_model = RELAMPAGO_MODEL.instantiate()
+	elif id == "quiebre":
+		imported_model = QUIEBRE_MODEL.instantiate()
 	elif top_mag:
 		imported_model = ARISTA_MODEL.instantiate()
 	elif knife:
@@ -240,13 +250,14 @@ func setup(id: String) -> void:
 		"svd": _configure_svd_grips()
 		"vertice": _configure_vertice_grips()
 		"relampago": _configure_relampago_grips()
+		"quiebre": _configure_quiebre_grips()
 		"knife": pass
 		"arista": _configure_arista_grips()
 		"condor": _configure_condor_grips()
 		"sierra": _configure_sierra_grips()
 		_: _build_m4()
 	body = _part("Arma", (imported_model.get_node("Cuerpo") as MeshInstance3D).mesh if imported_model else null)
-	if id in ["svd", "vertice", "relampago", "condor"]:
+	if id in ["svd", "vertice", "relampago", "condor", "quiebre"]:
 		stock_optic = _part("Mira de serie", (imported_model.get_node("MiraSerie") as MeshInstance3D).mesh, _linear_finish)
 	if knife:
 		imported_model.free()
@@ -320,6 +331,8 @@ func setup(id: String) -> void:
 	elif weapon_id == "relampago":
 		flash.position = RELAMPAGO_BARREL_FACE + Vector3.FORWARD * 0.006
 		flash.pixel_size = 0.00145
+	elif weapon_id == "quiebre":
+		flash.position = QUIEBRE_BARREL_FACE + Vector3.FORWARD * 0.006
 	elif pistol:
 		flash.position = Vector3(0, 0.037, -0.237)
 	elif shotgun:
@@ -371,6 +384,8 @@ func _setup_grip_targets() -> void:
 		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.066, 0.039, -0.230))
 	elif weapon_id == "relampago":
 		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.065, 0.063, 0.101))
+	elif weapon_id == "quiebre":
+		moving_grip_target = _grip_marker(bolt, "ContactoGuante", Vector3(-0.078, 0.035, -0.354))
 	elif shotgun:
 		moving_grip_target = _grip_marker(mag, "ContactoGuante", Vector3.ZERO)
 	elif pistol:
@@ -458,6 +473,8 @@ func _build_attachment(id: String) -> MeshInstance3D:
 				mount = Vector3(0, -0.045, -0.198)
 			elif weapon_id == "relampago":
 				mount = Vector3(0.065, -0.009, -0.375)
+			elif weapon_id == "quiebre":
+				mount = Vector3(0.057, -0.043, -0.465)
 			elif pistol:
 				mount = Vector3(0.010, -0.019, -0.132)
 			_box(mount, Vector3(0.032, 0.027, 0.065), DARK)
@@ -718,6 +735,16 @@ func _configure_relampago_grips() -> void:
 	rear_sight = Vector3(0, sight_point.y, 0.026)
 
 
+func _configure_quiebre_grips() -> void:
+	hand_rest = Vector3(-0.043, -0.079, -0.417)
+	support_angle = Vector3(0.11, -0.15, 0.23)
+	firing_grip = Vector3(0.032, -0.113, 0.053)
+	mag_seat = Vector3(0, -0.231, -0.253)
+	mag_grip = Vector3(-0.039, -0.055, 0.021)
+	sight_point = Vector3(0, 0.133, -0.471)
+	rear_sight = Vector3(0, sight_point.y, 0.041)
+
+
 func _configure_arista_grips() -> void:
 	hand_rest = Vector3(-0.033, -0.056, -0.282)
 	support_angle = Vector3(0.10, -0.10, 0.18)
@@ -878,7 +905,7 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 		_pose_knife(bob, raise_k, sprint, fire_cycle, update_arms)
 		return
 	var aim := smoothstep(0.0, 1.0, ads)
-	var side_reload := smg or weapon_id in ["rifle", "sierra", "relampago"]
+	var side_reload := smg or weapon_id in ["rifle", "sierra", "relampago", "quiebre"]
 	if reloading and side_reload:
 		aim *= 1.0 - smoothstep(0.0, 0.060, progress)
 	var hip := HIP_POS if not smg else HIP_POS + Vector3(-0.010, 0.009, 0.030)
@@ -891,6 +918,9 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 	elif weapon_id == "relampago":
 		hip = Vector3(0.173, -0.140, -0.453)
 		aimed.z = -0.326
+	elif weapon_id == "quiebre":
+		hip = Vector3(0.158, -0.145, -0.532)
+		aimed.z = -0.450
 	elif top_mag:
 		hip = Vector3(0.114, -0.143, -0.47)
 		aimed.z = -0.29
@@ -930,6 +960,9 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 		# Da espacio bajo el armazón para ver la mano y el cargador.
 		reload_shift = Vector3(0.041, 0.100, -0.154)
 		reload_angles = Vector3(0.13, 0.09, -0.21)
+	elif weapon_id == "quiebre":
+		reload_shift = Vector3(0.059, 0.115, -0.138)
+		reload_angles = Vector3(0.12, 0.14, -0.25)
 	position = hip.lerp(aimed, aim) + Vector3(bob.x, bob.y, 0.0) * (1.0 - aim) \
 		+ Vector3(0.0, -0.28 * raise_k, kick * 0.027) + reload_shift * lift
 	if smg:
@@ -975,8 +1008,8 @@ func pose(ads: float, bob: Vector2, kick: float, raise_k: float,
 
 func _sample_arms_animation(aim: float, draw: float, sprint: float, shot: float,
 		reloading: bool, empty_reload: bool, reload_progress: float) -> void:
-	if weapon_id == "relampago":
-		_pose_relampago_arms(reloading, empty_reload, reload_progress)
+	if weapon_id in ["relampago", "quiebre"]:
+		_pose_contact_arms(reloading, empty_reload, reload_progress)
 		return
 	# Los huesos se animan en Blender. El progreso del juego determina el fotograma.
 	var clip := &"Apuntar"
@@ -998,7 +1031,7 @@ func _sample_arms_animation(aim: float, draw: float, sprint: float, shot: float,
 	arms.sample(self, clip, phase)
 
 
-func _pose_relampago_arms(reloading: bool, empty_reload: bool, phase: float) -> void:
+func _pose_contact_arms(reloading: bool, empty_reload: bool, phase: float) -> void:
 	var support := hand_rest
 	if reloading:
 		var magazine_weight := smoothstep(0.04, _reload_grab_time(), phase) \
@@ -1105,6 +1138,9 @@ func _pose_weapon_parts(t: float, reloading: bool, empty_reload: bool, fire_cycl
 	elif weapon_id == "vertice":
 		var cycle := 1.0 - smoothstep(0.0, 0.56, fire_cycle)
 		bolt.position.z = (action if reloading else cycle) * 0.024
+	elif weapon_id == "quiebre":
+		var cycle := 1.0 - smoothstep(0.0, 0.47, fire_cycle)
+		bolt.position.z = (action if reloading else cycle) * 0.019
 	if sniper:
 		var firing_phase := 1.0 if reloading else fire_cycle
 		var cycle := smoothstep(0.30, 0.52, firing_phase) * (1.0 - smoothstep(0.60, 0.82, firing_phase))

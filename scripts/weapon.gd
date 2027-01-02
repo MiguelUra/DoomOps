@@ -23,6 +23,7 @@ const SNIPER_DEFINITION := preload("res://assets/weapons/definitions/francotirad
 const SVD_DEFINITION := preload("res://assets/weapons/definitions/svd.tres")
 const VERTICE_DEFINITION := preload("res://assets/weapons/definitions/vertice.tres")
 const RELAMPAGO_DEFINITION := preload("res://assets/weapons/definitions/relampago.tres")
+const QUIEBRE_DEFINITION := preload("res://assets/weapons/definitions/quiebre.tres")
 const SIERRA_DEFINITION := preload("res://assets/weapons/definitions/sierra_g3.tres")
 const KNIFE_DEFINITION := preload("res://assets/weapons/definitions/cuchillo.tres")
 
@@ -37,6 +38,7 @@ const CENZONTLE_SLOT := 10
 const SVD_SLOT := 11
 const VERTICE_SLOT := 12
 const RELAMPAGO_SLOT := 13
+const QUIEBRE_SLOT := 14
 const MELEE_CONTACT := 0.24
 const READY_EPSILON := 0.000001
 
@@ -107,6 +109,7 @@ static func loadout(include_offline := true) -> Array[Data]:
 		weapons.append(SVD_DEFINITION.create_runtime_data() as Data)
 		weapons.append(VERTICE_DEFINITION.create_runtime_data() as Data)
 		weapons.append(RELAMPAGO_DEFINITION.create_runtime_data() as Data)
+		weapons.append(QUIEBRE_DEFINITION.create_runtime_data() as Data)
 	return weapons
 
 

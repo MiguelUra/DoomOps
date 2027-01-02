@@ -6,7 +6,7 @@ const SAVE_PATH := "user://classes.cfg"
 const SAVE_VERSION := 2
 const COUNT := 3
 const PRIMARY := [0, 1, Weapon.SHOTGUN_SLOT, 4, 5, Weapon.ARISTA_SLOT, Weapon.SIERRA_SLOT,
-	Weapon.CENZONTLE_SLOT, Weapon.SVD_SLOT, Weapon.VERTICE_SLOT, Weapon.RELAMPAGO_SLOT]
+	Weapon.CENZONTLE_SLOT, Weapon.SVD_SLOT, Weapon.VERTICE_SLOT, Weapon.RELAMPAGO_SLOT, Weapon.QUIEBRE_SLOT]
 const SECONDARY := [2, 1, Weapon.CONDOR_SLOT]
 const CHOKE := 4
 const IRON_SIGHTS := 2
