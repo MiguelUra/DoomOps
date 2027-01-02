@@ -6,7 +6,7 @@
 |---|---|
 | Caminar, saltar, correr | `WASD`, `Espacio`, `Shift` |
 | Disparar, apuntar, recargar | Clic izquierdo, clic derecho, `R` |
-| Elegir arma, volver a la anterior | `1–0`, `-` y `=` en el arsenal local completo. `=` equipa el SVD. `1–3` en clases. `Q` para volver al arma anterior |
+| Elegir arma, volver a la anterior | `1–0`, `-`, `=`, `V`, `N` y `J` en el arsenal local completo. `=` equipa el SVD, `V` el Vértice, `N` el Relámpago y `J` el Quiebre. `1–3` en clases. `Q` para volver al arma anterior |
 | Granada offline | Mantener `G` para preparar y soltar para lanzar |
 | Interactuar con un objetivo | `E` |
 | Cambiar de clase offline | `Esc` → Cambiar clase → Programar clase. Se aplica al reaparecer. Al morir también se puede usar `C`. |

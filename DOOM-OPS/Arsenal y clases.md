@@ -20,10 +20,25 @@ Valores base del juego, antes de accesorios. El alcance es el máximo del rayo d
 | = | SVD | 64 | 220 | 10 | 2,35 | 380 | 0,052 / 0,0055 |
 | V | Vértice | 29 | 800 dentro de la ráfaga | 30 | 2,06 | 210 | 0,029 / 0,007 |
 | N | Relámpago | 17 | 1.000 | 30 | 1,74 | 90 | 0,0185 / 0,0053 |
+| J | Quiebre | 24 | 700 | 25 | 1,88 | 105 | 0,022 / 0,004 |
 
 La conexión directa admite las cuatro primeras. Las salas dedicadas admiten las armas de fuego de clase. Arista 90 es un subfusil con cargador superior, Cóndor 50 es una pistola pesada y Sierra G3 es un rifle semiautomático. Son modelos originales del juego. La escopeta se recarga por cartucho y permite interrumpir la recarga si ya hay munición. La 1911 y la Cóndor animan la corredera. El francotirador tiene ciclo de cerrojo y mira con zoom. El cuchillo ocupa su propia ranura al usar una clase.
 
 La escopeta lanza ocho perdigones en un grupo centrado. Al apuntar, la apertura base baja de 0,072 a 0,042. En el Campo de tiro y contra geometría estática se dibuja cada impacto válido. El daño al mismo blanco se suma y cuenta como un solo disparo.
+
+## Quiebre
+
+Subfusil automático de corto alcance con un patrón de retroceso moderado de siete pasos. Miguel aprobó 700 dpm, 24 de daño y un cargador base de 25. La caída llega a 12 de daño entre 12 y 31 m de mapa. La recarga tarda 1,88 s con munición y 2,11 s desde vacío. El cargador ampliado sube a 34. El armero también admite punto rojo, réflex de anillo, holográfica, compensador y láser. Se equipa con **J** en el arsenal libre o en **Editor de clases → Principal → Subfusiles**.
+
+La silueta toma de las referencias de la KRISS Vector la carcasa descendente, el hueco detrás de la empuñadura, la culata abierta y el cargador inclinado. El exterior original combina arena y grafito con bordes facetados para la estética 2.5D. La fuente es `art_source/quiebre/quiebre.FCStd`. La misma carpeta contiene la copia editable en Blender y el script de modelado. El GLB tiene 2.118 triángulos distribuidos entre cuerpo, mira de serie, pieza visual móvil y dos cargadores.
+
+El rig compartido conserva la mano dominante en el agarre. La mano de apoyo acompaña el cargador inclinado y pasa a la pieza lateral en la recarga desde vacío. Al recargar, el cuerpo se desplaza hacia la derecha y se aleja de la cámara.
+
+Pasaron 201 comprobaciones del arsenal y 38 con renderizado en Godot 4.7.2. El Campo de tiro verificó impactos a 4 m, disparo y retroceso desde cadera y con mira, recargas parcial y desde vacío, compensador, láser, tres ópticas y capacidad ampliada. Una secuencia de 13 disparos dio 699 dpm según el tiempo de simulación y 535 dpm según el reloj en la Mac Intel con Compatibility. La medición en la PC gamer queda pendiente. El acabado respondió a una luminaria del Campo de tiro y se distinguió al sol y en sombra en Santa Jacinta. Dos clientes locales entraron a Duelo dedicado en Zona Colonial con Quiebre, punto rojo y 34 cartuchos. Quedan pendientes el balance con jugadores y la prueba en el VPS.
+
+Código y recursos del juego en [`a869b7e`](https://github.com/MiguelUra/DoomOps/commit/a869b7e1807da5dd7a9ec03e3a6d41862037cafc).
+
+[[Capturas/quiebre-perfil.jpg|Perfil]] · [[Capturas/quiebre-trescuartos.jpg|Vista de tres cuartos]] · [[Capturas/quiebre-armero.jpg|Armero con holográfica y ampliado]] · [[Capturas/quiebre-mira.jpg|Mira de serie en el Campo de tiro]] · [[Capturas/quiebre-recarga.jpg|Recarga parcial]]
 
 ## Rediseño de la Cóndor 50 en FreeCAD
 

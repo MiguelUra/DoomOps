@@ -23,7 +23,7 @@ FPS original de acción rápida en Godot, con mapas 3D facetados, soldados en sp
 | [[DOOM-OPS/Diagnóstico del primer impacto - partículas y marca\|Diagnóstico del primer impacto]] | Comparación del efecto completo, partículas y marca |
 | [[DOOM-OPS/Pruebas de partidas completas - Santa Jacinta\|Partidas completas en Santa Jacinta]] | Flujo de carriles, bots y reapariciones en Duelo y Zona rotatoria |
 | [[DOOM-OPS/Modos y mapas\|Modos y mapas]] | Santa Jacinta, Instalación, misiones, bots, reapariciones y Campo de tiro |
-| [[DOOM-OPS/Arsenal y clases\|Arsenal y clases]] | Catorce armas locales, fichas de balance, accesorios, granadas y equipo |
+| [[DOOM-OPS/Arsenal y clases\|Arsenal y clases]] | Quince armas locales, fichas de balance, accesorios, granadas y equipo |
 | [[Iluminación del arsenal y los mapas]] | Renderizado de primera persona, luces por mapa y capturas de verificación |
 | [[Paquete 1 del arsenal]] | Cadencia corregida, cuatro roles y resultados del Campo de tiro |
 | [[Auditoría de interfaz fuera de clases]] | Navegación, legibilidad, hallazgos y capturas de portada, HUD y modos |

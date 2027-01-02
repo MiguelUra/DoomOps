@@ -78,3 +78,7 @@ Queda por verificar la ejecución nativa de los EXE de esta revisión en Windows
 ## Relámpago y protocolo del armero 5
 
 El catálogo dedicado acepta el Relámpago como arma principal. Se añadió al final del arsenal, en el slot interno 13, y el protocolo pasa de 4 a 5 para que las instancias usen el mismo catálogo. En Zona Colonial, dos clientes locales entraron a Duelo dedicado con Relámpago, punto rojo y cargador de 41. Instalar el cliente y el servidor de la misma revisión cuando se prepare el próximo despliegue. Los paquetes de 8c9b4b7 corresponden al protocolo 4. [[Arsenal y clases#Relámpago|Ficha y pruebas del Relámpago]]
+
+## Quiebre y protocolo del armero 6
+
+El catálogo dedicado incorpora el Quiebre como arma principal en la ranura interna 14. El protocolo del armero pasa de 5 a 6. Dos clientes locales entraron a Duelo en Zona Colonial y equiparon Quiebre con punto rojo y 34 cartuchos. El próximo despliegue requiere cliente y servidor de la misma revisión. Sigue pendiente verificar esta versión en el VPS y con jugadores en redes externas. [[Arsenal y clases#Quiebre|Ficha y pruebas del Quiebre]]
